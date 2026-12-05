@@ -115,7 +115,7 @@ export default function AppShell({ onLogout }: AppShellProps) {
   };
 
   return (
-    <div className={`min-h-screen bg-[#030712] text-[#f8fafc] flex flex-col transition-all duration-300
+    <div className={`h-screen overflow-hidden bg-[#030712] text-[#f8fafc] flex flex-col transition-all duration-300
       ${accessibilitySettings.dyslexiaMode ? 'font-dyslexia' : ''}
       ${accessibilitySettings.highContrast ? 'theme-high-contrast' : ''}
       ${accessibilitySettings.largeText ? 'text-lg font-medium tracking-wide' : 'text-sm'}
@@ -198,10 +198,10 @@ export default function AppShell({ onLogout }: AppShellProps) {
       </header>
 
       {/* Main Structural Wrapper */}
-      <div className="flex-1 max-w-7xl w-full mx-auto flex relative">
+      <div className="flex-1 min-h-0 overflow-hidden max-w-7xl w-full mx-auto flex relative">
         
         {/* Desktop Left Sidebar */}
-        <aside className="w-64 border-r border-[#1f2937]/40 bg-[#090d16]/10 p-6 space-y-6 shrink-0 hidden md:block">
+        <aside className="w-64 border-r border-[#1f2937]/40 bg-[#090d16]/10 p-6 space-y-6 shrink-0 hidden md:block overflow-y-auto">
           <div className="space-y-2">
             <span className="text-[10px] text-gray-500 font-extrabold uppercase tracking-widest block pl-2">System Loops</span>
             <nav className="space-y-1">
