@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from app.config import settings
 
@@ -12,6 +12,34 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
+
+
+def ensure_sqlite_columns():
+    """Safely add newly introduced nullable columns on existing SQLite tables."""
+    if not settings.DATABASE_URL.startswith("sqlite"):
+        return
+    with engine.begin() as conn:
+        tables = {
+            row[0]
+            for row in conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            ).fetchall()
+        }
+        if "learning_attempts" in tables:
+            existing_cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(learning_attempts)")).fetchall()
+            }
+            for col_name, col_type in [
+                ("question_text", "TEXT"),
+                ("expected_answer", "VARCHAR"),
+                ("student_answer", "VARCHAR"),
+            ]:
+                if col_name not in existing_cols:
+                    conn.execute(
+                        text(f"ALTER TABLE learning_attempts ADD COLUMN {col_name} {col_type}")
+                    )
+
 
 # DB Dependency injection to fetch active sessions
 def get_db():

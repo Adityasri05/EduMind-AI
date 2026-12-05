@@ -1,5 +1,12 @@
 import { create } from 'zustand';
 import { api } from '@/utils/api';
+import { cognitiveApi } from '@/utils/cognitiveApi';
+import type {
+  CognitiveProfile,
+  MisconceptionReport,
+  NextBestActionReport,
+  RetentionReport,
+} from '@/types/cognitive';
 
 export type UserRole = 'student' | 'parent' | 'teacher' | 'guest';
 export type LearningStyle = 'visual' | 'auditory' | 'reading_writing' | 'kinesthetic';
@@ -96,6 +103,16 @@ interface AppState {
   // Accessibility
   accessibilitySettings: AccessibilitySettings;
 
+  // Cognitive Learning Engine State (API-backed)
+  cognitiveProfile: CognitiveProfile | null;
+  misconceptionReport: MisconceptionReport | null;
+  retentionReport: RetentionReport | null;
+  nextBestAction: NextBestActionReport | null;
+  cognitiveLoading: boolean;
+  cognitiveError: string | null;
+  activeTutorPrompt: string | null;
+  activeQuizConcept: string | null;
+
   // Actions
   setLoggedIn: (loggedIn: boolean) => void;
   setUserRole: (role: UserRole) => void;
@@ -105,7 +122,7 @@ interface AppState {
     lang: Language,
     style: LearningStyle,
     subjects: string[]
-  ) => void;
+  ) => Promise<void>;
   addXp: (amount: number) => void;
   incrementStreak: () => void;
   toggleOfflineMode: () => void;
@@ -116,6 +133,9 @@ interface AppState {
   toggleAccessibilitySetting: (key: keyof AccessibilitySettings) => void;
   reviewSpacedCard: (id: string, knowIt: boolean) => void;
   toggleStudyCircle: (id: string) => void;
+  refreshCognitiveState: (targetStudentId?: number) => Promise<void>;
+  setActiveTutorPrompt: (prompt: string | null) => void;
+  setActiveQuizConcept: (concept: string | null) => void;
 }
 
 export const welcomeMessages: Record<Language, string> = {
@@ -126,7 +146,7 @@ export const welcomeMessages: Record<Language, string> = {
   bengali: "EduMind AI-তে আপনাকে স্বাগত! আমি আপনার ব্যক্তিগত শেখার সঙ্গী। আজ আপনি কোন বিষয়ে দক্ষতা অর্জন করতে চান?"
 };
 
-export const useStore = create<AppState>((set) => ({
+export const useStore = create<AppState>((set, get) => ({
   studentId: null,
   userRole: 'guest',
   isLoggedIn: false,
@@ -181,6 +201,41 @@ export const useStore = create<AppState>((set) => ({
     highContrast: false,
     largeText: false,
     reducedMotion: false
+  },
+
+  cognitiveProfile: null,
+  misconceptionReport: null,
+  retentionReport: null,
+  nextBestAction: null,
+  cognitiveLoading: false,
+  cognitiveError: null,
+  activeTutorPrompt: null,
+  activeQuizConcept: null,
+
+  setActiveTutorPrompt: (prompt) => set({ activeTutorPrompt: prompt }),
+  setActiveQuizConcept: (concept) => set({ activeQuizConcept: concept }),
+
+  refreshCognitiveState: async (targetStudentId) => {
+    const sId = targetStudentId || get().studentId || 1;
+    set({ cognitiveLoading: true, cognitiveError: null });
+    try {
+      const data = await cognitiveApi.fetchAllCognitiveData(sId);
+      set({
+        cognitiveProfile: data.profile,
+        misconceptionReport: data.misconceptions,
+        retentionReport: data.retention,
+        nextBestAction: data.nextAction,
+        cognitiveLoading: false,
+        cognitiveError: null,
+      });
+    } catch (err: any) {
+      set({
+        cognitiveLoading: false,
+        cognitiveError: err?.message
+          ? `Unable to load cognitive analytics (${err.message}).`
+          : 'Unable to load cognitive analytics from backend.',
+      });
+    }
   },
 
   setLoggedIn: (loggedIn) => set({ isLoggedIn: loggedIn }),

@@ -240,54 +240,53 @@ export const api = {
   },
 
   /**
-   * Retrieve adaptive quiz question
+   * Retrieve adaptive quiz question (persisted QuestionBank record)
    */
-  async getQuizQuestion(chapter: string, difficulty = 'medium'): Promise<any> {
-    try {
-      const result = await getJson(`/quiz/generate?chapter=${encodeURIComponent(chapter)}&difficulty=${difficulty}`);
-      return result;
-    } catch (err) {
-      console.warn('Backend quiz generation failed, using local adaptive question pool:', err);
-      const mathPool = [
-        {
-          id: 201,
-          subject: 'Mathematics',
-          chapter: 'Taylor Series',
-          question_text: 'What is the coefficient of the x^3 term in the Taylor Series expansion of f(x) = e^(2x) centered at a = 0?',
-          options: ['4/3', '8/3', '2/3', '8'],
-          correct_option: 0,
-          explanation_text: 'The n-th term of Taylor series is (f^(n)(a) / n!) * x^n. For f(x) = e^(2x), f\'\'\'(x) = 8e^(2x). At a = 0, f\'\'\'(0) = 8. So the coefficient is 8 / 3! = 8 / 6 = 4/3.',
-          pyq_years: '2023, 2024',
-          importance_tag: 'critical',
-          difficulty_level: 'medium'
-        },
-        {
-          id: 202,
-          subject: 'Physics',
-          chapter: 'Wave Optics',
-          question_text: 'In a Young\'s Double Slit Experiment, if the distance between the slits is halved and the distance to the screen is doubled, what happens to the fringe width?',
-          options: ['It remains unchanged', 'It is doubled', 'It is quadrupled', 'It is halved'],
-          correct_option: 2,
-          explanation_text: 'Fringe width β = Dλ/d. If D becomes 2D and d becomes d/2, then β\' = (2D)λ / (d/2) = 4 (Dλ/d) = 4β. It is quadrupled.',
-          pyq_years: '2022',
-          importance_tag: 'very-high',
-          difficulty_level: 'easy'
-        },
-        {
-          id: 203,
-          subject: 'Computer Science',
-          chapter: 'Algorithms',
-          question_text: 'What is the worst-case time complexity of searching for an element in a balanced Binary Search Tree (like an AVL tree) of size N?',
-          options: ['O(1)', 'O(log N)', 'O(N)', 'O(N log N)'],
-          correct_option: 1,
-          explanation_text: 'In a balanced BST, the height of the tree is strictly kept at O(log N). Thus, searching, insertion, and deletion take O(log N) in the worst case.',
-          pyq_years: '2024',
-          importance_tag: 'high',
-          difficulty_level: 'medium'
-        }
-      ];
-      return mathPool[Math.floor(Math.random() * mathPool.length)];
+  async getQuizQuestion(chapter: string, difficulty = 'medium', studentId?: number): Promise<any> {
+    const params = new URLSearchParams({
+      chapter,
+      difficulty,
+    });
+    if (studentId) {
+      params.set('student_id', String(studentId));
     }
+    return await getJson(`/quiz/generate?${params.toString()}`);
+  },
+
+  /**
+   * Record individual learning attempt to the Cognitive Learning Engine
+   */
+  async recordCognitiveAttempt(payload: {
+    student_id: number;
+    question_id?: number;
+    subject: string;
+    concept: string;
+    is_correct: boolean;
+    confidence: number;
+    response_time_seconds: number;
+    difficulty: 'easy' | 'medium' | 'hard';
+    misconception_tag?: string;
+    question_text?: string;
+    expected_answer?: string;
+    student_answer?: string;
+  }): Promise<any> {
+    return await postJson('/cognitive/attempt', payload);
+  },
+
+  async getCognitiveProfile(studentId: number): Promise<any> {
+    return await getJson(`/cognitive/profile/${studentId}`);
+  },
+
+  async getStudentMastery(studentId: number): Promise<any> {
+    return await getJson(`/cognitive/mastery/${studentId}`);
+  },
+
+  async getStudentMisconceptions(studentId: number): Promise<any> {
+    return await getJson(`/cognitive/misconceptions/${studentId}`);
+  },
+
+  async getNextBestAction(studentId: number): Promise<any> {
+    return await getJson(`/cognitive/next-action/${studentId}`);
   },
 
   /**

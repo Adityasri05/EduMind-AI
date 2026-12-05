@@ -2,9 +2,11 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useStore, SpacedRepetitionCard, StudyCircle } from '@/store/useStore';
-import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
-import { Sparkles, Brain, Award, Zap, Clock, AlertTriangle, RefreshCw, Users, CheckCircle, HelpCircle, ArrowRight } from 'lucide-react';
+import { useStore } from '@/store/useStore';
+import { AlertTriangle, RefreshCw, Users, CheckCircle, ArrowRight, Brain, Award, Zap } from 'lucide-react';
+import CognitiveTwin from './CognitiveTwin';
+import NextBestAction from './NextBestAction';
+import type { NextBestActionItem } from '@/types/cognitive';
 
 interface StudentDashboardProps {
   onNavigate: (tab: string) => void;
@@ -12,38 +14,60 @@ interface StudentDashboardProps {
 
 export default function StudentDashboard({ onNavigate }: StudentDashboardProps) {
   const { 
+    studentId,
     studentName, 
     learningGoal, 
     learningStyle, 
     xp, 
     streak, 
     level, 
-    studyHours, 
     retentionScore, 
-    readinessScore, 
     revisionQueue,
     studyCircles,
     reviewSpacedCard,
-    toggleStudyCircle
+    toggleStudyCircle,
+    cognitiveProfile,
+    nextBestAction,
+    retentionReport,
+    cognitiveLoading,
+    cognitiveError,
+    refreshCognitiveState,
+    setActiveTutorPrompt,
+    setActiveQuizConcept,
   } = useStore();
 
-  // Radar data representing cognitive facets of the Digital Twin
-  const digitalTwinRadarData = [
-    { facet: 'Memory Strength', score: retentionScore, fullMark: 100 },
-    { facet: 'Focus Speed', score: 88, fullMark: 100 },
-    { facet: 'Active Recall Acc.', score: readinessScore, fullMark: 100 },
-    { facet: 'Concept Coverage', score: 72, fullMark: 100 },
-    { facet: 'Consistency', score: 95, fullMark: 100 },
-  ];
+  const handleSelectWeakConcept = (concept: string) => {
+    setActiveTutorPrompt(
+      `Help me understand "${concept}" step-by-step. It is currently a weak concept in my Cognitive Twin.`
+    );
+    onNavigate('tutor');
+  };
 
-  // Simulated retention historical trajectory
-  const trajectoryData = [
-    { day: 'Day 1', retention: 50, readiness: 45 },
-    { day: 'Day 2', retention: 62, readiness: 58 },
-    { day: 'Day 3', retention: 70, readiness: 69 },
-    { day: 'Day 4', retention: 78, readiness: 74 },
-    { day: 'Day 5', retention: retentionScore, readiness: readinessScore },
-  ];
+  const handleStartNextAction = (action: NextBestActionItem) => {
+    if (
+      action.action_type === 'misconception_correction' ||
+      action.action_type === 'prerequisite_learning' ||
+      action.action_type === 'conceptual_clarification' ||
+      action.action_type === 'foundational_teaching'
+    ) {
+      setActiveTutorPrompt(
+        `Let's work on "${action.concept}": ${action.recommended_activity}`
+      );
+      onNavigate('tutor');
+    } else if (
+      action.action_type === 'immediate_revision' ||
+      action.action_type === 'confidence_reinforcement' ||
+      action.action_type === 'advance_difficulty' ||
+      action.action_type === 'diagnostic_baseline'
+    ) {
+      if (action.concept !== 'Diagnostic Baseline') {
+        setActiveQuizConcept(action.concept);
+      }
+      onNavigate('quiz');
+    } else {
+      onNavigate('planner');
+    }
+  };
 
   // Filter queue for cards due for revision
   const dueCards = revisionQueue.filter(card => card.nextReviewDue === 'Now');
@@ -75,10 +99,17 @@ export default function StudentDashboard({ onNavigate }: StudentDashboardProps) 
             </p>
           </div>
           
-          <div className="flex gap-3 pt-4">
+          <div className="flex flex-wrap gap-3 pt-4">
+            <button
+              onClick={() => onNavigate('quiz')}
+              className="py-2.5 px-5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs flex items-center gap-2 transition-all hover:scale-105"
+            >
+              <Zap className="h-4 w-4" />
+              Start Diagnostic Quiz
+            </button>
             <button
               onClick={() => onNavigate('tutor')}
-              className="py-2.5 px-5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs flex items-center gap-2 transition-all hover:scale-105"
+              className="py-2.5 px-5 rounded-xl bg-[#090d16] border border-purple-500/30 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center gap-2 transition-all hover:scale-105"
             >
               <Brain className="h-4 w-4" />
               Engage AI Tutor
@@ -146,8 +177,8 @@ export default function StudentDashboard({ onNavigate }: StudentDashboardProps) 
         </motion.div>
       </div>
 
-      {/* Spaced Repetition Critical Alert */}
-      {retentionScore < 50 && (
+      {/* Spaced Repetition Critical Alert (from real retentionReport) */}
+      {retentionReport && retentionReport.high_priority_concepts.length > 0 && (
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -155,84 +186,42 @@ export default function StudentDashboard({ onNavigate }: StudentDashboardProps) 
         >
           <AlertTriangle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
           <div className="flex-1">
-            <h4 className="text-sm font-bold text-red-400">Cognitive Risk Detected: Memory Strengths in Critical Decay</h4>
+            <h4 className="text-sm font-bold text-red-400">
+              High Revision Priority: {retentionReport.high_priority_concepts.join(', ')}
+            </h4>
             <p className="text-xs text-gray-400 mt-1 leading-relaxed font-light">
-              Your current average retention has fallen below optimal levels ({retentionScore}%). Several concepts require urgent active recall drills to prevent neural decay.
+              {retentionReport.estimate_disclaimer}
             </p>
             <button
-              onClick={() => onNavigate('quiz')}
+              onClick={() => {
+                setActiveQuizConcept(retentionReport.high_priority_concepts[0]);
+                onNavigate('quiz');
+              }}
               className="mt-2.5 text-xs font-extrabold text-purple-400 flex items-center gap-1 hover:underline"
             >
-              <span>Launch Practice Loop Now</span>
+              <span>Launch Revision Quiz Now</span>
               <ArrowRight className="h-3 w-3" />
             </button>
           </div>
         </motion.div>
       )}
 
-      {/* Analytics Visualizers (Digital Twin & Curves) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Radar Twin */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-3xl bg-[#090d16]/80 border border-[#1f2937]/50 flex flex-col justify-between backdrop-blur-xl"
-        >
-          <div>
-            <h3 className="text-base font-bold text-white">Digital Twin Spectrum</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Real-time simulation of cognitive facets</p>
-          </div>
-          <div className="h-64 mt-4 flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="80%" data={digitalTwinRadarData}>
-                <PolarGrid stroke="#1f2937" />
-                <PolarAngleAxis dataKey="facet" tick={{ fill: '#9ca3af', fontSize: 10, fontWeight: 'bold' }} />
-                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#4b5563', fontSize: 8 }} />
-                <Radar name="Learner Twin" dataKey="score" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.25} />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-
-        {/* Trajectory Area Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-3xl bg-[#090d16]/80 border border-[#1f2937]/50 flex flex-col justify-between backdrop-blur-xl"
-        >
-          <div className="flex justify-between items-start">
-            <div>
-              <h3 className="text-base font-bold text-white">Comprehension Trajectory</h3>
-              <p className="text-xs text-gray-500 mt-0.5">Daily memory curves & preparedness score trends</p>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-gray-300 font-bold bg-[#030712] border border-[#1f2937] px-3 py-1.5 rounded-xl">
-              <Clock className="h-3.5 w-3.5 text-cyan-400" />
-              <span>{studyHours} hrs logged</span>
-            </div>
-          </div>
-          <div className="h-64 mt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trajectoryData}>
-                <defs>
-                  <linearGradient id="colorRetention" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="colorReadiness" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="day" stroke="#4b5563" fontSize={10} tickLine={false} />
-                <YAxis stroke="#4b5563" fontSize={10} tickLine={false} domain={[0, 100]} />
-                <Tooltip contentStyle={{ backgroundColor: '#090d16', borderColor: '#1f2937', borderRadius: '12px' }} />
-                <Area type="monotone" dataKey="retention" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorRetention)" strokeWidth={2} name="Memory Retention %" />
-                <Area type="monotone" dataKey="readiness" stroke="#06b6d4" fillOpacity={1} fill="url(#colorReadiness)" strokeWidth={2} name="Exam Preparedness %" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
+      {/* Real API-Backed Cognitive Twin & Next Best Action */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <CognitiveTwin
+          profile={cognitiveProfile}
+          loading={cognitiveLoading}
+          error={cognitiveError}
+          onRetry={() => refreshCognitiveState(studentId || 1)}
+          onSelectWeakConcept={handleSelectWeakConcept}
+        />
+        <NextBestAction
+          report={nextBestAction}
+          loading={cognitiveLoading}
+          error={cognitiveError}
+          onRetry={() => refreshCognitiveState(studentId || 1)}
+          onStartActivity={handleStartNextAction}
+        />
       </div>
 
       {/* Spaced Repetition Retention Queue & Social circles row */}

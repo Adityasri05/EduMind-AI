@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, Index, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 import datetime
@@ -35,6 +35,9 @@ class Student(Base):
     chats = relationship("AIConversation", back_populates="student", cascade="all, delete-orphan")
     plans = relationship("StudyPlan", back_populates="student", cascade="all, delete-orphan")
     spaced_cards = relationship("SpacedRepetitionCard", back_populates="student", cascade="all, delete-orphan")
+    learning_attempts = relationship("LearningAttempt", back_populates="student", cascade="all, delete-orphan")
+    concept_masteries = relationship("ConceptMastery", back_populates="student", cascade="all, delete-orphan")
+    retention_reviews = relationship("RetentionReview", back_populates="student", cascade="all, delete-orphan")
 
 class LearningAnalytics(Base):
     __tablename__ = "learning_analytics"
@@ -115,3 +118,69 @@ class StudyCircle(Base):
     members_count = Column(Integer, default=0)
     activity = Column(String)
     joined_by_student = Column(Boolean, default=False)
+
+
+class LearningAttempt(Base):
+    __tablename__ = "learning_attempts"
+    __table_args__ = (
+        Index("ix_learning_attempts_student_concept_created", "student_id", "concept", "created_at"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_id = Column(Integer, nullable=True, index=True)
+    subject = Column(String, nullable=False, index=True)
+    concept = Column(String, nullable=False, index=True)
+    is_correct = Column(Boolean, nullable=False)
+    confidence = Column(Float, nullable=False)  # 0.0 to 1.0
+    response_time_seconds = Column(Float, nullable=False, default=0.0)
+    difficulty = Column(String, nullable=False, default="medium")  # easy, medium, hard
+    misconception_tag = Column(String, nullable=True, index=True)
+    question_text = Column(Text, nullable=True)
+    expected_answer = Column(String, nullable=True)
+    student_answer = Column(String, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, index=True)
+
+    student = relationship("Student", back_populates="learning_attempts")
+
+
+class ConceptMastery(Base):
+    __tablename__ = "concept_mastery"
+    __table_args__ = (
+        UniqueConstraint("student_id", "concept", name="uq_concept_mastery_student_concept"),
+        Index("ix_concept_mastery_student_concept", "student_id", "concept"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    concept = Column(String, nullable=False, index=True)
+    mastery_score = Column(Float, nullable=False, default=0.0)  # 0.0 to 100.0
+    attempt_count = Column(Integer, nullable=False, default=0)
+    correct_count = Column(Integer, nullable=False, default=0)
+    confidence_score = Column(Float, nullable=False, default=0.0)  # 0.0 to 1.0
+    last_attempt_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    student = relationship("Student", back_populates="concept_masteries")
+
+
+class RetentionReview(Base):
+    __tablename__ = "retention_reviews"
+    __table_args__ = (
+        Index("ix_retention_reviews_student_concept_reviewed", "student_id", "concept", "reviewed_at"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject = Column(String, nullable=False, index=True)
+    concept = Column(String, nullable=False, index=True)
+    is_correct = Column(Boolean, nullable=False)
+    confidence = Column(Float, nullable=False, default=0.5)  # 0.0 to 1.0
+    difficulty = Column(String, nullable=False, default="medium")
+    initial_retention = Column(Float, nullable=False)  # R0 (0.0 to 100.0)
+    memory_stability_days = Column(Float, nullable=False)  # S (days, > 0)
+    recommended_interval_minutes = Column(Integer, nullable=False)
+    next_review_at = Column(DateTime, nullable=False, index=True)
+    reviewed_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, index=True)
+
+    student = relationship("Student", back_populates="retention_reviews")

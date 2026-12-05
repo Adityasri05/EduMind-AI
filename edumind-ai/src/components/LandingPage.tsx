@@ -74,7 +74,7 @@ export default function LandingPage({ onStartLearning, onTryVoiceTutor }: Landin
             className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-300 text-xs md:text-sm font-semibold tracking-wide"
           >
             <Sparkles className="h-4 w-4 text-cyan-400 animate-pulse" />
-            <span>The World's First Adaptive Learning Intelligence Platform</span>
+            <span>The World&apos;s First Adaptive Learning Intelligence Platform</span>
           </motion.div>
 
           {/* Heading */}
@@ -97,7 +97,7 @@ export default function LandingPage({ onStartLearning, onTryVoiceTutor }: Landin
             transition={{ delay: 0.2, duration: 0.6 }}
             className="text-lg sm:text-2xl text-gray-300 max-w-3xl mx-auto leading-relaxed font-light"
           >
-            EduMind AI is an AI-native learning companion built on cognitive psychology, active recall, and spaced repetition. It decodes what you know, maps what you don't, and programs the perfect path to mastery.
+            EduMind AI is an AI-native learning companion built on cognitive psychology, active recall, and spaced repetition. It decodes what you know, maps what you don&apos;t, and programs the perfect path to mastery.
           </motion.p>
 
           {/* Actions */}
@@ -176,7 +176,7 @@ export default function LandingPage({ onStartLearning, onTryVoiceTutor }: Landin
               A dynamic digital twin that maps your memory decay.
             </h2>
             <p className="text-gray-300 font-light text-lg leading-relaxed">
-              Based on the Ebbinghaus forgetting curve, EduMind simulates your brain's memory levels, mapping key focus speeds, attention thresholds, and daily retention rates. It knows when you are about to forget and queues reviews instantly.
+              Based on the Ebbinghaus forgetting curve, EduMind simulates your brain&apos;s memory levels, mapping key focus speeds, attention thresholds, and daily retention rates. It knows when you are about to forget and queues reviews instantly.
             </p>
             <div className="flex gap-8 border-t border-gray-800/40 pt-6">
               <div>

@@ -1,13 +1,15 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.database import engine, Base
-from app.routers import auth, tutor, quiz, planner, analytics, voice
+from app.database import engine, Base, ensure_sqlite_columns
+from app.routers import auth, tutor, quiz, planner, analytics, voice, cognitive
 from app.services.agents import TutorAgent
+import asyncio
 import json
 
 # Initialize database schemas
 Base.metadata.create_all(bind=engine)
+ensure_sqlite_columns()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -31,6 +33,7 @@ app.include_router(quiz.router, prefix=settings.API_V1_STR)
 app.include_router(planner.router, prefix=settings.API_V1_STR)
 app.include_router(analytics.router, prefix=settings.API_V1_STR)
 app.include_router(voice.router, prefix=settings.API_V1_STR)
+app.include_router(cognitive.router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 def get_root():
@@ -107,11 +110,29 @@ async def websocket_endpoint(websocket: WebSocket, student_id: int):
                 "is_typing": True
             }, student_id)
             
-            # Fetch AI responses from the TutorAgent
+            # Fetch AI responses from the TutorAgent with cognitive context
             query = payload.get("message_text", "")
-            
-            ai_response = TutorAgent.answer_query(query, language=lang, goal=goal)
-            
+            req_lang = payload.get("language") or lang
+
+            cognitive_context = None
+            if student:
+                from app.services.intervention_engine import InterventionEngine
+                ctx_db = SessionLocal()
+                try:
+                    cognitive_context = InterventionEngine.get_tutor_cognitive_context(
+                        ctx_db, student_id, current_query=query
+                    )
+                finally:
+                    ctx_db.close()
+
+            ai_response = await asyncio.to_thread(
+                TutorAgent.answer_query,
+                query,
+                language=req_lang,
+                goal=goal,
+                cognitive_context=cognitive_context,
+            )
+
             # Send final response over sockets containing rich elements
             await manager.send_personal_message({
                 "sender": "ai",
@@ -119,7 +140,9 @@ async def websocket_endpoint(websocket: WebSocket, student_id: int):
                 "steps": ai_response.get("steps"),
                 "formulas": ai_response.get("formulas"),
                 "examples": ai_response.get("examples"),
+                "verification_question": ai_response.get("verification_question"),
                 "conceptMap": ai_response.get("conceptMap"),
+                "response_source": ai_response.get("response_source", "RULE_BASED"),
                 "type": "message"
             }, student_id)
             

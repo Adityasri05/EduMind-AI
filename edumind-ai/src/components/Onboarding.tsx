@@ -49,12 +49,19 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
     { id: 'Biology', label: 'Biology (Genetics, Life Processes)' }
   ];
 
-  const handleNext = () => {
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleNext = async () => {
     if (step < 5) {
       setStep(step + 1);
-    } else {
-      setOnboardingData(name || 'Aria Carter', goal, lang, style, selectedSubjects);
-      onComplete();
+    } else if (!isSaving) {
+      setIsSaving(true);
+      try {
+        await setOnboardingData(name || 'Aria Carter', goal, lang, style, selectedSubjects);
+        onComplete();
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
 

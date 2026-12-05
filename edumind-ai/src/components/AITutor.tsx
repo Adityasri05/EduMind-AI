@@ -7,7 +7,15 @@ import { api, WS_BASE_URL } from '@/utils/api';
 import { Send, Mic, Image, Sparkles, Volume2, Network, BookOpen, Compass, Code, Terminal, Brain } from 'lucide-react';
 
 export default function AITutor() {
-  const { chatHistory, language, addChatMessage, addXp, studentId } = useStore();
+  const {
+    chatHistory,
+    language,
+    addChatMessage,
+    addXp,
+    studentId,
+    activeTutorPrompt,
+    setActiveTutorPrompt,
+  } = useStore();
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -21,7 +29,9 @@ export default function AITutor() {
   const wsRef = useRef<WebSocket | null>(null);
 
   const addChatMessageRef = useRef(addChatMessage);
-  addChatMessageRef.current = addChatMessage;
+  useEffect(() => {
+    addChatMessageRef.current = addChatMessage;
+  }, [addChatMessage]);
 
   // Track the last message to render dynamic details in the right panel
   const lastAiMessage = [...chatHistory].reverse().find(m => m.sender === 'ai');
@@ -85,6 +95,14 @@ export default function AITutor() {
       }
     };
   }, [studentId]);
+
+  // Pre-fill prompt when navigated from a weak concept or misconception
+  useEffect(() => {
+    if (activeTutorPrompt) {
+      setInputText(activeTutorPrompt);
+      setActiveTutorPrompt(null);
+    }
+  }, [activeTutorPrompt, setActiveTutorPrompt]);
 
   // Scroll to bottom
   useEffect(() => {
@@ -474,7 +492,7 @@ export default function AITutor() {
                   <Network className="h-10 w-10 text-gray-650" />
                   <div>
                     <h5 className="text-xs font-bold text-white">Prerequisite Tree</h5>
-                    <p className="text-[10px] text-gray-500 max-w-[200px] leading-relaxed mt-1 font-light">Ask the AI tutor to "Teach me" or "Explain visually" to unlock real-time mapping.</p>
+                    <p className="text-[10px] text-gray-500 max-w-[200px] leading-relaxed mt-1 font-light">Ask the AI tutor to &quot;Teach me&quot; or &quot;Explain visually&quot; to unlock real-time mapping.</p>
                   </div>
                 </div>
               )}
@@ -501,7 +519,7 @@ export default function AITutor() {
                     <div>{"f(x) = f(0) + f'(0)x + \\\frac{f''(0)}{2!}x^2 + \\\frac{f'''(0)}{3!}x^3 + ..."}</div>
                   </div>
                   <div className="p-4 rounded-2xl bg-gray-950/60 border border-gray-850 font-mono text-xs text-gray-300 space-y-2">
-                    <div className="font-bold text-white">Young's Slit Fringe Width:</div>
+                    <div className="font-bold text-white">Young&apos;s Slit Fringe Width:</div>
                     <div>{"\\beta = \\frac{D \\lambda}{d}"}</div>
                   </div>
                 </div>
@@ -525,7 +543,7 @@ export default function AITutor() {
                   <Terminal className="h-10 w-10 text-gray-655" />
                   <div>
                     <h5 className="text-xs font-bold text-white">Step-by-Step Reasoner</h5>
-                    <p className="text-[10px] text-gray-500 max-w-[200px] leading-relaxed mt-1 font-light">Ask the AI tutor to "Explain step-by-step" to view critical logic chains.</p>
+                    <p className="text-[10px] text-gray-500 max-w-[200px] leading-relaxed mt-1 font-light">Ask the AI tutor to &quot;Explain step-by-step&quot; to view critical logic chains.</p>
                   </div>
                 </div>
               )}
@@ -548,7 +566,7 @@ export default function AITutor() {
                   <Code className="h-10 w-10 text-gray-655" />
                   <div>
                     <h5 className="text-xs font-bold text-white">Example Generator</h5>
-                    <p className="text-[10px] text-gray-500 max-w-[200px] leading-relaxed mt-1 font-light">Click on "Real-World Examples" or request them to see premium case studies.</p>
+                    <p className="text-[10px] text-gray-500 max-w-[200px] leading-relaxed mt-1 font-light">Click on &quot;Real-World Examples&quot; or request them to see premium case studies.</p>
                   </div>
                 </div>
               )}

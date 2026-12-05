@@ -4,6 +4,7 @@ from app.database import get_db
 from app.models.schemas_db import Student, AIConversation
 from app.schemas.validation import ChatMessageResponse
 from app.services.agents import TutorAgent
+from app.services.intervention_engine import InterventionEngine
 import datetime
 
 router = APIRouter(prefix="/tutor", tags=["AI Tutor Chat"])
@@ -27,11 +28,15 @@ async def ask_tutor(
     )
     db.add(user_msg)
 
-    # 2. Query the Agent layer
+    # 2. Fetch cognitive context and query the Agent layer
+    cognitive_context = InterventionEngine.get_tutor_cognitive_context(
+        db, student_id, current_query=message_text
+    )
     ai_response = TutorAgent.answer_query(
-        message_text, 
-        language=student.preferred_language, 
-        goal=student.learning_goal
+        message_text,
+        language=student.preferred_language,
+        goal=student.learning_goal,
+        cognitive_context=cognitive_context,
     )
     
     # 3. Log AI response in db
@@ -64,7 +69,9 @@ async def ask_tutor(
         "steps": ai_response.get("steps"),
         "formulas": ai_response.get("formulas"),
         "examples": ai_response.get("examples"),
-        "conceptMap": ai_response.get("conceptMap")
+        "conceptMap": ai_response.get("conceptMap"),
+        "verification_question": ai_response.get("verification_question"),
+        "response_source": ai_response.get("response_source", "RULE_BASED"),
     }
 
 @router.post("/upload-notebook", response_model=ChatMessageResponse)
@@ -89,12 +96,16 @@ async def upload_notebook(
     )
     db.add(user_msg)
 
-    # Invoke TutorAgent
+    # Invoke TutorAgent with cognitive context
+    cognitive_context = InterventionEngine.get_tutor_cognitive_context(
+        db, student_id, current_query="Attached notebook solution analysis."
+    )
     ai_response = TutorAgent.answer_query(
-        "Attached notebook solution analysis.", 
-        language=student.preferred_language, 
-        image_data=contents, 
-        goal=student.learning_goal
+        "Attached notebook solution analysis.",
+        language=student.preferred_language,
+        image_data=contents,
+        goal=student.learning_goal,
+        cognitive_context=cognitive_context,
     )
     
     ai_msg = AIConversation(
@@ -119,5 +130,7 @@ async def upload_notebook(
         "steps": ai_response.get("steps"),
         "formulas": ai_response.get("formulas"),
         "examples": ai_response.get("examples"),
-        "conceptMap": ai_response.get("conceptMap")
+        "conceptMap": ai_response.get("conceptMap"),
+        "verification_question": ai_response.get("verification_question"),
+        "response_source": ai_response.get("response_source", "RULE_BASED"),
     }

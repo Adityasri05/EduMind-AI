@@ -1,114 +1,185 @@
-# 🚀 EduMind AI
-### Developed by **Aditya Srivastav**
+# 🧠 EduMind AI — Adaptive Cognitive Learning System
 
-**EduMind AI** is the world's first AI-native adaptive learning intelligence platform. Inspired by modern learning science and cognitive psychology, EduMind AI acts as a personal learning companion that understands what a learner knows, identifies gaps, builds retention via spaced repetition, and guides students towards their academic goals.
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.13-009688?logo=fastapi&logoColor=white)
+![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?logo=google&logoColor=white)
+![Tests](https://img.shields.io/badge/Pytest-22%2F22%20Passing-22C55E)
 
----
+> **EduMind AI doesn't just grade answers—it models *how* a student thinks, diagnoses *why* they struggle, estimates *when* they will forget, and prescribes the exact next learning intervention.**
 
-## 💡 Project Idea & Features
-EduMind AI provides a high-fidelity learning experience powered by a premium multi-agent tutoring system, dynamic spaced recall systems, and beautiful dashboards.
-
-
-* **🎙️ Voice Tutor**: A voice-based interactive learning module that listens to student queries and explains complex topics.
-* **🤖 Multi-Agent Orchestration**: Powered by specialized backend agents (TutorAgent, SpacedRepetitionEngine, ExamReadinessEngine, DiagnosticAgent).
-* **📝 Adaptive Diagnostic Quizzes**: Dynamically generated quizzes that detect learning gaps and adjust difficulty.
-* **🔍 RAG Concept Mapping**: Search and retrieve context to construct prerequisite knowledge maps.
-* **📊 Multi-Role Portals**: Custom dashboards for **Students** (learning & streaks), **Teachers** (student metrics & reports), and **Parents** (weekly summary, alerts).
+Built by **Aditya Srivastav** (**Team TechOrbiters**).
 
 ---
 
-## 🛠️ Planned Tech Stack
+## 🚨 The Problem
+Conventional EdTech and quiz platforms treat learning as a flat percentage score:
+- **Illusion of Mastery**: A single lucky guess can look like 100% mastery.
+- **Confidence Blindness**: Grading ignores *confidence calibration*—missing the difference between a confident misconception and an uncertain guess.
+- **Static Remediation**: Repeating the same textbook explanation after an error wastes time without addressing missing prerequisites.
+- **No Forgetting Awareness**: Platforms rarely schedule revisions based on individual recall history and memory stability.
 
-### Frontend (Next.js App)
-* **Core Framework**: React 19 / Next.js 16 (App Router, TypeScript)
-* **Styling & Animations**: Tailwind CSS v4 & Framer Motion (for smooth micro-animations & transitions)
-* **State Management**: Zustand (lightweight, decoupled global state)
-* **Data Visualization**: Recharts (for Student performance tracking, Teacher dashboards, and Parent analytics)
-* **User Feedback**: Canvas-Confetti (gamified celebration system)
+## 💡 The EduMind AI Solution
+EduMind AI pairs **deterministic cognitive science algorithms** with **backend-only Gemini AI** to build a persistent **Student Cognitive Twin** backed by real database evidence (`LearningAttempt`, `ConceptMastery`, `RetentionReview`, `QuestionBank`).
 
-
-### Backend (FastAPI Application)
-* **Core Framework**: FastAPI (high-performance ASGI Python framework)
-* **Real-time Communication**: WebSockets (low-latency duplex voice/text tutoring)
-* **Vector Search / RAG**: ChromaDB (for indexing and retrieving Previous Years' Questions)
-* **Database & ORM**: SQLAlchemy (SQLite for development / PostgreSQL support for production)
-* **AI Engine & Agents**: Google Gemini API (`google-generativeai`) & OpenAI API (`openai`)
-* **Authentication**: JWT tokens (via `python-jose` and `passlib[bcrypt]`)
-
-### Containerization & Deployment
-* **Docker**: Configured Dockerfiles for isolated deployment.
-
+| Conventional Platforms | EduMind AI |
+| :--- | :--- |
+| Flat `%` quiz scores | **Recency- & difficulty-weighted mastery** with a minimum evidence threshold (`n ≥ 3`) |
+| Ignores student certainty | **1–4 Confidence Calibration** (`overconfident`, `underconfident`, `calibrated`) |
+| Generic "Wrong Answer" | **Misconception Detective** pinpointing recurring errors & prerequisite gaps |
+| Static review schedules | **Exponential-Decay Retention** $R(t) = R_0 \cdot e^{-t/S}$ with adaptive intervals |
+| One-size-fits-all chatbot | **Cognitive-Aware AI Tutor** adapting complexity, language & avoiding failed explanations |
 
 ---
 
+## ✨ Core Cognitive Innovations
 
+### 1. Cognitive Learning Engine & Digital Twin
+- Computes concept mastery strictly from persisted `LearningAttempt` rows using exponential recency decay ($\alpha = 0.8$) and difficulty weighting (`easy: 0.85`, `medium: 1.0`, `hard: 1.25`).
+- Enforces `MIN_EVIDENCE_THRESHOLD = 3` so a single correct answer never reports 100% mastery.
+- Tracks **Confidence Calibration Error** ($|\bar{c} - \text{accuracy}|$) and classifies `strengths`, `weaknesses`, `developing`, and `insufficient_evidence_concepts`.
 
-## 📂 Project Structure
-```text
-Agentic Premier League/
-├── edumind-ai/          # Frontend Next.js Project
-│   ├── src/
-│   │   ├── app/              # Next.js App Router (Layout & Pages)
-│   │   ├── components/       # UI Dashboards & Modules (AITutor, AdaptiveQuiz, etc.)
-│   │   ├── store/            # State management (Zustand store)
-│   │   └── utils/            # Axios API wrappers
-│   └── package.json
-│
-├── edumind-ai-backend/  # Backend Python FastAPI Project
-│   ├── app/
-│   │   ├── models/           # DB Schema definitions & models
-│   │   ├── routers/          # API endpoints (auth, quiz, analytics, voice, planner)
-│   │   ├── schemas/          # Pydantic validation schemas
-│   │   └── services/         # Multi-Agent logic & voice processing
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-└── README.md                 # Root Repository documentation
+### 2. Misconception Detective
+- Groups incorrect attempts by `(student_id, concept)` and flags recurring errors (`evidence_count >= 2`).
+- Detects high-risk patterns: `high_confidence_incorrect`, `low_confidence_correct`, and `repeated_incorrect_on_concept`.
+- Sends actual recorded question, expected answer, student answer, and past mistakes to Gemini, strictly validated with Pydantic (`GeminiMisconceptionOutput`)—falling back cleanly to deterministic `RULE_BASED` diagnostics if AI is unavailable.
+
+### 3. Predictive Retention Engine
+- Estimates current concept retention using an explainable exponential-decay model:
+  $$R(t) = R_0 \cdot \exp\left(-\frac{t}{S}\right)$$
+- Dynamically estimates memory stability $S$ (in days) from recall streaks, prior failures, spacing intervals, and question difficulty.
+- Schedules revisions: `10–30 minutes` on failed recall; `1 day` / `2 days` / `4 days` (scaling progressively on streaks) for low/medium/high confidence.
+- *Explicitly surfaced as a deterministic estimate based on recall history, not a clinically validated prediction.*
+
+### 4. Next Best Action Engine
+Priority-ranked decision engine combining mastery, misconceptions, calibration, and forgetting risk:
+1. **P1**: `misconception_correction` & `prerequisite_learning`
+2. **P2**: `conceptual_clarification` (high-confidence errors) & `immediate_revision` (high forgetting risk)
+3. **P3**: `foundational_teaching` (low mastery)
+4. **P4**: `confidence_reinforcement` (low-confidence correct answers)
+5. **P5**: `advance_difficulty` (verified mastery ≥ 75%)
+
+### 5. Cognitive-Aware AI Tutor & Study Planner
+- **AI Tutor (`TutorAgent`)**: Receives the student's `overall_mastery`, `weaknesses`, `misconceptions`, `preferred_language`, and `previous_explanations`—adapting complexity, avoiding repeated failed explanations, and asking a follow-up `verification_question`.
+- **Study Planner**: Generates evidence-backed study recommendations without overwriting user-created checklist tasks.
+- **Transparent Provenance**: Every AI/cognitive response clearly reports `LIVE_AI`, `RULE_BASED`, or `DEMO_FALLBACK`.
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    UI["Frontend: Next.js 16 + React 19 + TypeScript + Zustand + Recharts"]
+    API["Backend: FastAPI REST (/api/v1/*) + WebSocket (/ws/tutor)"]
+    CE["CognitiveLearningEngine (Mastery & Calibration)"]
+    MD["MisconceptionDetectiveEngine (Pattern & Gap Analysis)"]
+    RE["PredictiveRetentionEngine (Exponential Decay & Spacing)"]
+    NBA["InterventionEngine (Priority Next Best Action)"]
+    AI["Backend-Only Gemini Layer (gemini-3.5-flash-lite + Fallback Chain)"]
+    DB["SQLAlchemy ORM (SQLite edumind.db / PostgreSQL)"]
+
+    UI --> API
+    API --> CE
+    API --> MD
+    API --> RE
+    API --> NBA
+    MD --> AI
+    NBA --> AI
+    API --> AI
+    CE --> DB
+    MD --> DB
+    RE --> DB
+    NBA --> DB
 ```
 
 ---
 
-## 🚀 Running the Project Locally
-
-### 1. Backend Setup
-1. Navigate to the backend folder:
-   ```bash
-   cd edumind-ai-backend
-   ```
-2. Create and activate a Python virtual environment:
-   ```bash
-   python -m venv venv
-   # On Windows:
-   venv\Scripts\activate
-   # On Unix/macOS:
-   source venv/bin/activate
-   ```
-3. Install the dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Run the development server:
-   ```bash
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-   ```
-   * Swagger documentation will be available at [http://localhost:8000/docs](http://localhost:8000/docs)
-
-### 2. Frontend Setup
-1. Navigate to the frontend folder:
-   ```bash
-   cd ../edumind-ai
-   ```
-2. Install npm packages:
-   ```bash
-   npm install
-   ```
-3. Start the Next.js development server:
-   ```bash
-   npm run dev
-   ```
-   * The web interface will be available at [http://localhost:3000](http://localhost:3000)
+## 🛠️ Technology Stack
+- **Frontend**: Next.js 16 (`output: "export"`), React 19, TypeScript, Tailwind CSS v4, Zustand, Recharts, Framer Motion, Lucide Icons, `canvas-confetti`.
+- **Backend**: FastAPI, Uvicorn, SQLAlchemy 2.x, Pydantic v2 (`pydantic-settings`), `google-genai`, `pytest`.
+- **Database & Deployment**: SQLite (`edumind.db`) for local development / PostgreSQL via `DATABASE_URL`; Firebase Hosting (`firebase.json` serving `edumind-ai/out`); Docker (`edumind-ai-backend/Dockerfile`).
 
 ---
 
-### 🌟 Dev Team: **TechOrbiters**
-*Building AI solutions that empower vernacular learners.*
+## 📡 API Overview
+
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/api/v1/auth/register` | `POST` | Student onboarding & profile initialization |
+| `/api/v1/cognitive/attempt` | `POST` | Record answer, 1–4 confidence, response time & update mastery/retention |
+| `/api/v1/cognitive/profile/{student_id}` | `GET` | Full Cognitive Twin profile (mastery, calibration, sufficiency) |
+| `/api/v1/cognitive/mastery/{student_id}` | `GET` | Per-concept mastery breakdown |
+| `/api/v1/cognitive/misconceptions/{student_id}` | `GET` | Explainable misconception report (`LIVE_AI` / `RULE_BASED`) |
+| `/api/v1/cognitive/retention/{student_id}` | `GET` | Exponential-decay retention forecast & revision priority |
+| `/api/v1/cognitive/next-action/{student_id}` | `GET` | Priority-ranked Next Best Action recommendations |
+| `/api/v1/quiz/generate` | `GET` | Persistent `QuestionBank` adaptive question selection |
+| `/api/v1/quiz/submit` | `POST` | Legacy quiz score submission (preserved for compatibility) |
+| `/api/v1/tutor/chat` & `/ws/tutor/{student_id}` | `POST` / `WS` | Cognitive-aware AI Tutor with verification follow-ups |
+| `/api/v1/planner/recommendations/{student_id}` | `GET` | Evidence-backed study recommendations (preserves user tasks) |
+
+---
+
+## 🚀 Setup & Running Locally
+
+### 1. Environment Variables
+Copy `edumind-ai-backend/.env.example` to `edumind-ai-backend/.env`:
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+DATABASE_URL=sqlite:///./edumind.db
+SECRET_KEY=change_this_in_production
+CHROMA_DB_PATH=./chroma_data
+```
+*(API keys are strictly backend-only and never bundled into the Next.js frontend.)*
+
+### 2. Install Dependencies
+```powershell
+# Root & Frontend
+npm install
+npm install --prefix edumind-ai
+
+# Backend
+cd edumind-ai-backend
+python -m venv venv
+.\venv\Scripts\pip.exe install -r requirements.txt
+```
+
+### 3. Run Both Servers
+From the repository root:
+```powershell
+npm run dev
+```
+- **Frontend**: `http://localhost:3000` (or `http://localhost:3001` if `3000` is in use)
+- **Backend API & Swagger**: `http://127.0.0.1:8000/docs`
+
+---
+
+## 🧪 Verification & Live Hackathon Demo
+
+### Run Automated Tests & Checks
+```powershell
+# Backend (22/22 unit, integration, adaptive quiz, and E2E tests)
+cd edumind-ai-backend
+.\venv\Scripts\python.exe -m pytest -v
+
+# Frontend lint, typecheck & production build
+cd ..\edumind-ai
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+### Run the 9-Step Live Demo Scenario
+With the backend running:
+```powershell
+cd edumind-ai-backend
+.\venv\Scripts\python.exe scripts\run_demo_scenario.py
+```
+Exercises onboarding $\rightarrow$ diagnostic quiz $\rightarrow$ repeated high-confidence errors $\rightarrow$ Cognitive Twin $\rightarrow$ Misconception Detective (`LIVE_AI`) $\rightarrow$ Cognitive-Aware AI Tutor $\rightarrow$ adaptive prerequisite question $\rightarrow$ updated mastery $\rightarrow$ retention forecast $\rightarrow$ Next Best Action.
+
+---
+
+## ⚠️ Known Limitations
+- **Authentication**: Cognitive endpoints scope data by `student_id` without JWT bearer enforcement; production deployment should add JWT middleware.
+- **Auxiliary Modules**: `LearningGraph.tsx` displays a static concept topology, `VoiceTutor.tsx` uses browser Web Speech API, and Zustand checklist/circle state is session-scoped.
+- **Retention Estimates**: Retention values are deterministic exponential-decay estimates from recorded recall history, not clinically validated predictions.

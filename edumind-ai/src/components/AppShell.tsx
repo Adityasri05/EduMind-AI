@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '@/store/useStore';
 import {
@@ -41,6 +41,7 @@ export default function AppShell({ onLogout }: AppShellProps) {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [showAccessDrawer, setShowAccessDrawer] = useState(false);
   const { 
+    studentId,
     xp, 
     streak, 
     level, 
@@ -49,8 +50,13 @@ export default function AppShell({ onLogout }: AppShellProps) {
     studentName, 
     learningGoal,
     accessibilitySettings,
-    toggleAccessibilitySetting 
+    toggleAccessibilitySetting,
+    refreshCognitiveState
   } = useStore();
+
+  useEffect(() => {
+    refreshCognitiveState(studentId || 1);
+  }, [studentId, refreshCognitiveState]);
 
   const navigationItems = [
     { id: 'dashboard', label: 'Learner Twin', icon: Brain },
@@ -98,11 +104,11 @@ export default function AppShell({ onLogout }: AppShellProps) {
       case 'quiz':
         return <AdaptiveQuiz />;
       case 'analytics':
-        return <AnalyticsDashboard />;
+        return <AnalyticsDashboard onNavigate={handleTabChange} />;
       case 'voice':
         return <VoiceTutor />;
       case 'planner':
-        return <StudyPlanner />;
+        return <StudyPlanner onNavigate={handleTabChange} />;
       default:
         return <StudentDashboard onNavigate={handleTabChange} />;
     }

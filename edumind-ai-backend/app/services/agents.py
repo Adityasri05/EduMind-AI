@@ -1,6 +1,6 @@
 """
 EduMind AI — Multi-Agent Intelligence Layer
-All agents powered by Gemini 2.5 Flash Lite.
+All agents powered by Gemini 3.5 Flash-Lite.
 Graceful fallback to premium offline stubs when API is unavailable.
 """
 
@@ -17,7 +17,8 @@ logger = logging.getLogger("edumind.agents")
 # Gemini Client Initialization
 # ---------------------------------------------------------------------------
 client = None
-MODEL_ID = "gemini-2.5-flash-lite"
+MODEL_ID = "gemini-3.5-flash-lite"
+FALLBACK_MODELS = [MODEL_ID, "gemini-3.1-flash-lite", "gemini-4-hydrogen"]
 
 if settings.GEMINI_API_KEY:
     try:
@@ -28,25 +29,32 @@ if settings.GEMINI_API_KEY:
         client = None
 
 
-def _call_gemini(prompt: str, response_json: bool = False) -> str | None:
-    """Helper to call Gemini with a prompt. Returns text or None on failure."""
+def _generate_with_fallback(contents, response_json: bool = False) -> str | None:
+    """Call Gemini trying primary MODEL_ID first, then fallback models on transient errors."""
     if not client:
         return None
-    try:
-        config = None
-        if response_json:
-            config = types.GenerateContentConfig(
-                response_mime_type="application/json",
-            )
-        res = client.models.generate_content(
-            model=MODEL_ID,
-            contents=prompt,
-            config=config,
+    config = None
+    if response_json:
+        config = types.GenerateContentConfig(
+            response_mime_type="application/json",
         )
-        return res.text
-    except Exception as e:
-        logger.warning("Gemini API call failed: %s", e)
-        return None
+    for model_id in FALLBACK_MODELS:
+        try:
+            res = client.models.generate_content(
+                model=model_id,
+                contents=contents,
+                config=config,
+            )
+            if res.text:
+                return res.text
+        except Exception as e:
+            logger.warning("Gemini API call failed on %s: %s", model_id, e)
+    return None
+
+
+def _call_gemini(prompt: str, response_json: bool = False) -> str | None:
+    """Helper to call Gemini with a prompt. Returns text or None on failure."""
+    return _generate_with_fallback(prompt, response_json=response_json)
 
 
 def _parse_json_safe(text: str | None, fallback: dict | list | None = None):
@@ -185,19 +193,50 @@ class TutorAgent:
     """Intelligent co-pilot that answers queries with rich double-panel payloads."""
 
     @staticmethod
-    def answer_query(query: str, language: str = "english", image_data: bytes = None, goal: str = "engineering") -> dict:
+    def answer_query(
+        query: str,
+        language: str = "english",
+        image_data: bytes = None,
+        goal: str = "engineering",
+        cognitive_context: dict | None = None,
+    ) -> dict:
+        complexity_guide = "intermediate with clear derivations"
+        cognitive_block = ""
+        if cognitive_context:
+            mastery = float(cognitive_context.get("overall_mastery", 0.0))
+            if mastery < 60.0:
+                complexity_guide = "foundational, intuitive, and step-by-step (avoid skipping basic steps)"
+            elif mastery >= 80.0:
+                complexity_guide = "advanced, concise, and challenge-oriented"
+
+            weaknesses = cognitive_context.get("weaknesses") or []
+            misconceptions = cognitive_context.get("misconceptions") or []
+            prev_explanations = cognitive_context.get("previous_explanations") or []
+            cognitive_block = (
+                f"\nStudent Cognitive Context (from persisted records):\n"
+                f"- Overall mastery: {mastery:.1f}%\n"
+                f"- Explanation complexity level: {complexity_guide}\n"
+                f"- Known weak concepts: {weaknesses}\n"
+                f"- Suspected misconceptions: {misconceptions}\n"
+                f"- Previous explanations to AVOID repeating verbatim: {prev_explanations}\n"
+                f"- You MUST adapt complexity to {complexity_guide}, address relevant weaknesses/misconceptions if related, "
+                f"provide targeted examples, and include a follow-up verification_question.\n"
+            )
+
         # ── Try Gemini first for a rich structured answer ──
         if client and not image_data:
             gemini_prompt = (
                 f"You are EduMind AI, a world-class adaptive learning tutor.\n"
                 f"Student goal: {goal}\n"
                 f"Preferred language: {language}\n"
-                f"Student query: \"{query}\"\n\n"
+                f"Student query: \"{query}\"\n"
+                f"{cognitive_block}\n"
                 f"Respond in {language} language with a JSON object containing:\n"
                 f'{{"message_text": "<detailed markdown explanation>",\n'
                 f' "steps": ["step 1", "step 2", ...],\n'
                 f' "formulas": ["formula 1 in LaTeX", ...],\n'
                 f' "examples": ["real-world example 1", ...],\n'
+                f' "verification_question": "<one follow-up question to verify understanding>",\n'
                 f' "conceptMap": {{"nodes": [{{"id": "1", "label": "Topic", "x": 100, "y": 150, "status": "mastered|learning|locked"}}], '
                 f'"links": [{{"source": "1", "target": "2"}}]}}}}\n\n'
                 f"Rules:\n"
@@ -217,7 +256,9 @@ class TutorAgent:
                     "steps": parsed.get("steps", []),
                     "formulas": parsed.get("formulas", []),
                     "examples": parsed.get("examples", []),
+                    "verification_question": parsed.get("verification_question"),
                     "conceptMap": parsed.get("conceptMap"),
+                    "response_source": "LIVE_AI",
                 }
 
         # ── Gemini for image/notebook analysis ──
@@ -232,15 +273,14 @@ class TutorAgent:
                     f'{{"message_text": "<markdown analysis>", "steps": [...], "formulas": [...], "examples": [...]}}\n'
                     f"Return ONLY valid JSON."
                 )
-                res = client.models.generate_content(
-                    model=MODEL_ID,
-                    contents=[
+                raw = _generate_with_fallback(
+                    [
                         types.Part.from_bytes(data=image_data, mime_type="image/jpeg"),
                         img_prompt,
                     ],
-                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                    response_json=True,
                 )
-                parsed = _parse_json_safe(res.text)
+                parsed = _parse_json_safe(raw)
                 if parsed and isinstance(parsed, dict) and "message_text" in parsed:
                     logger.info("TutorAgent: Gemini image analysis completed")
                     return {
@@ -248,10 +288,54 @@ class TutorAgent:
                         "steps": parsed.get("steps", []),
                         "formulas": parsed.get("formulas", []),
                         "examples": parsed.get("examples", []),
+                        "verification_question": parsed.get("verification_question"),
                         "conceptMap": parsed.get("conceptMap"),
+                        "response_source": "LIVE_AI",
                     }
             except Exception as e:
                 logger.warning("TutorAgent image analysis failed: %s", e)
+
+        # ── Cognitive-aware RULE_BASED fallback when context is available ──
+        if cognitive_context and (
+            cognitive_context.get("weaknesses") or cognitive_context.get("misconceptions")
+        ):
+            weaknesses = cognitive_context.get("weaknesses") or []
+            misconceptions = cognitive_context.get("misconceptions") or []
+            focus_topic = (
+                misconceptions[0]["concept"]
+                if misconceptions
+                else (weaknesses[0] if weaknesses else query)
+            )
+            prereq_hint = (
+                misconceptions[0].get("prerequisite_gap")
+                if misconceptions
+                else f"foundational {goal} concepts"
+            )
+            verification_q = (
+                f"To check your understanding of {focus_topic}, can you explain the key "
+                f"relationship in your own words without looking at hints?"
+            )
+            return {
+                "message_text": (
+                    f"### Cognitive-Aware Lesson ({language.title()}) ✨\n"
+                    f"**Adaptation Level:** {complexity_guide}\n\n"
+                    f"Based on your recorded learning history, we are focusing carefully on "
+                    f"**{focus_topic}** (and reinforcing **{prereq_hint}**).\n\n"
+                    f"**Your Question:** {query}\n\n"
+                    f"**Follow-up Verification:** {verification_q}"
+                ),
+                "steps": [
+                    f"1. Revisit prerequisite: {prereq_hint}.",
+                    f"2. Break down '{query}' using a fresh analogy instead of repeating prior steps.",
+                    f"3. Check for common pitfalls in {focus_topic}.",
+                    f"4. Answer the verification question to confirm mastery.",
+                ],
+                "formulas": [],
+                "examples": [f"Targeted {goal} practice example focusing on {focus_topic}."],
+                "verification_question": verification_q,
+                "conceptMap": None,
+                "response_source": "RULE_BASED",
+            }
 
         # ── Fallback: match premium offline corpus ──
         q = query.lower()
@@ -270,7 +354,9 @@ class TutorAgent:
                 "steps": corpus["steps"],
                 "formulas": corpus["formulas"],
                 "examples": corpus["examples"],
+                "verification_question": f"Can you apply the main formula from {matched_key} to a new example?",
                 "conceptMap": corpus["concept_map"],
+                "response_source": "DEMO_FALLBACK",
             }
 
         # ── Generic fallback ──
@@ -289,7 +375,9 @@ class TutorAgent:
             ],
             "formulas": ["Comprehension = \\frac{Active\\ Recall}{Forgetting\\ Intervals}"],
             "examples": ["EduMind active recall loop decay models."],
+            "verification_question": "What is one key takeaway you can recall from this lesson?",
             "conceptMap": None,
+            "response_source": "DEMO_FALLBACK",
         }
 
 

@@ -1,15 +1,49 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useStore } from '@/store/useStore';
-import { Calendar, Clock, Star, Flame, CheckSquare, Plus, Trash2 } from 'lucide-react';
+import { cognitiveApi } from '@/utils/cognitiveApi';
+import type { PlannerRecommendationsReport } from '@/types/cognitive';
+import { Flame, Plus, Sparkles, Loader2, RefreshCw, Play } from 'lucide-react';
 
-export default function StudyPlanner() {
-  const { tasks, toggleTaskCompletion, addTask } = useStore();
+interface StudyPlannerProps {
+  onNavigate?: (tab: string) => void;
+}
+
+export default function StudyPlanner({ onNavigate }: StudyPlannerProps) {
+  const {
+    studentId,
+    tasks,
+    toggleTaskCompletion,
+    addTask,
+    setActiveTutorPrompt,
+    setActiveQuizConcept,
+  } = useStore();
   const [taskTitle, setTaskTitle] = useState('');
   const [taskSubject, setTaskSubject] = useState('Mathematics');
   const [taskPriority, setTaskPriority] = useState<'high' | 'medium' | 'low'>('high');
+  const [cognitiveRecs, setCognitiveRecs] = useState<PlannerRecommendationsReport | null>(null);
+  const [recsLoading, setRecsLoading] = useState(true);
+  const [recsError, setRecsError] = useState<string | null>(null);
+
+  const loadRecommendations = async () => {
+    setRecsLoading(true);
+    setRecsError(null);
+    try {
+      const data = await cognitiveApi.fetchPlannerRecommendations(studentId || 1);
+      setCognitiveRecs(data);
+    } catch (err: any) {
+      setRecsError(err?.message ? `Could not load cognitive recommendations (${err.message}).` : 'Could not load cognitive recommendations.');
+    } finally {
+      setRecsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRecommendations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId]);
 
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,6 +228,102 @@ export default function StudyPlanner() {
             </button>
           </form>
         </motion.div>
+      </div>
+
+      {/* Cognitive Evidence Study Recommendations */}
+      <div className="p-6 rounded-[2rem] bg-[#090d16]/85 border border-[#1f2937]/60 space-y-4 backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-cyan-400" />
+            <div>
+              <h3 className="text-base font-bold text-white">Cognitive Study Recommendations</h3>
+              <p className="text-xs text-gray-400">
+                Generated from your actual quiz evidence without altering your personal checklist
+              </p>
+            </div>
+          </div>
+          {cognitiveRecs && (
+            <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300">
+              {cognitiveRecs.response_source}
+            </span>
+          )}
+        </div>
+
+        {recsLoading ? (
+          <div className="py-6 flex items-center justify-center gap-2 text-xs text-gray-400">
+            <Loader2 className="h-4 w-4 animate-spin text-purple-400" />
+            <span>Loading cognitive study recommendations...</span>
+          </div>
+        ) : recsError ? (
+          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-3">
+            <span className="text-xs text-red-200">{recsError}</span>
+            <button
+              type="button"
+              onClick={loadRecommendations}
+              className="px-3 py-1.5 rounded-xl bg-red-500/20 text-xs font-bold text-red-200 flex items-center gap-1"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry
+            </button>
+          </div>
+        ) : !cognitiveRecs || cognitiveRecs.recommended_actions.length === 0 ? (
+          <p className="text-xs text-gray-400">No cognitive recommendations available yet.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {cognitiveRecs.recommended_actions.slice(0, 4).map((rec, idx) => (
+              <div
+                key={`${rec.action_type}-${rec.concept}-${idx}`}
+                className="p-4 rounded-2xl bg-gray-950/60 border border-gray-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-600/20 border border-purple-500/30 text-purple-300">
+                      P{rec.priority}
+                    </span>
+                    <span className="text-sm font-bold text-white">{rec.concept}</span>
+                  </div>
+                  <p className="text-xs text-gray-300">{rec.recommended_activity}</p>
+                  <p className="text-[11px] text-gray-500">{rec.reason}</p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      addTask(
+                        rec.recommended_activity,
+                        rec.concept,
+                        rec.priority <= 2 ? 'high' : rec.priority <= 4 ? 'medium' : 'low'
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl border border-gray-700 hover:border-purple-500/40 text-xs font-bold text-gray-200 flex items-center gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Task
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        rec.action_type === 'misconception_correction' ||
+                        rec.action_type === 'prerequisite_learning' ||
+                        rec.action_type === 'conceptual_clarification' ||
+                        rec.action_type === 'foundational_teaching'
+                      ) {
+                        setActiveTutorPrompt(`Let's work on "${rec.concept}": ${rec.recommended_activity}`);
+                        onNavigate?.('tutor');
+                      } else {
+                        if (rec.concept !== 'Diagnostic Baseline') setActiveQuizConcept(rec.concept);
+                        onNavigate?.('quiz');
+                      }
+                    }}
+                    className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-xs font-bold text-white flex items-center gap-1"
+                  >
+                    <Play className="h-3.5 w-3.5" /> Start
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
     </div>

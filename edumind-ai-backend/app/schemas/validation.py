@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional, List
+from typing import Optional, List, Literal
 import datetime
 
 # --- Student schemas ---
@@ -50,6 +50,8 @@ class ChatMessageResponse(ChatMessageBase):
     formulas: Optional[List[str]] = None
     examples: Optional[List[str]] = None
     conceptMap: Optional[dict] = None
+    verification_question: Optional[str] = None
+    response_source: Optional[Literal["LIVE_AI", "RULE_BASED", "DEMO_FALLBACK"]] = None
 
     class Config:
         from_attributes = True
@@ -120,3 +122,185 @@ class StudyCircleResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# --- Cognitive Learning Engine schemas ---
+class LearningAttemptCreate(BaseModel):
+    student_id: int = Field(..., gt=0)
+    question_id: Optional[int] = Field(default=None, gt=0)
+    subject: str = Field(..., min_length=1, max_length=120)
+    concept: str = Field(..., min_length=1, max_length=120)
+    is_correct: bool
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    response_time_seconds: float = Field(default=0.0, ge=0.0)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    misconception_tag: Optional[str] = Field(default=None, max_length=120)
+    question_text: Optional[str] = Field(default=None, max_length=2000)
+    expected_answer: Optional[str] = Field(default=None, max_length=500)
+    student_answer: Optional[str] = Field(default=None, max_length=500)
+
+
+class LearningAttemptResponse(BaseModel):
+    id: int
+    student_id: int
+    question_id: Optional[int] = None
+    subject: str
+    concept: str
+    is_correct: bool
+    confidence: float
+    response_time_seconds: float
+    difficulty: str
+    misconception_tag: Optional[str] = None
+    question_text: Optional[str] = None
+    expected_answer: Optional[str] = None
+    student_answer: Optional[str] = None
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ConceptMasteryResponse(BaseModel):
+    id: int
+    student_id: int
+    concept: str
+    mastery_score: float
+    attempt_count: int
+    correct_count: int
+    confidence_score: float
+    last_attempt_at: Optional[datetime.datetime] = None
+    updated_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+class EvidenceSufficiencyResponse(BaseModel):
+    sufficient: bool
+    attempt_count: int
+    minimum_required: int
+    status: Literal["none", "insufficient", "sufficient"]
+
+
+class AttemptRecordResponse(BaseModel):
+    status: str = "recorded"
+    attempt: LearningAttemptResponse
+    concept_mastery: ConceptMasteryResponse
+    evidence_sufficiency: EvidenceSufficiencyResponse
+
+
+class MisconceptionSummary(BaseModel):
+    tag: str
+    count: int
+
+
+class CognitiveProfileResponse(BaseModel):
+    student_id: int
+    total_attempts: int
+    overall_mastery: float
+    overall_accuracy: float
+    average_confidence: float
+    calibration_error: float
+    calibration_bias: float
+    calibration_status: Literal["insufficient_evidence", "overconfident", "underconfident", "calibrated"]
+    evidence_sufficiency: EvidenceSufficiencyResponse
+    strengths: List[str]
+    developing: List[str]
+    weaknesses: List[str]
+    insufficient_evidence_concepts: List[str]
+    top_misconceptions: List[MisconceptionSummary]
+    concepts: List[ConceptMasteryResponse]
+
+
+# --- Misconception Detective schemas ---
+class MisconceptionExplanation(BaseModel):
+    simple_explanation: str
+    step_by_step_correction: List[str]
+    prerequisite_concept: str
+    verification_question: str
+
+
+class MisconceptionItemResponse(BaseModel):
+    concept: str
+    subject: str
+    suspected_misconception: str
+    evidence_count: int
+    total_attempts: int
+    evidence_sufficient: bool
+    example_incorrect_response: str
+    confidence_patterns: List[str]
+    severity: Literal["high", "medium", "low"]
+    priority: int
+    prerequisite_gap: str
+    recommended_corrective_action: str
+    verification_question_requirement: str
+    analysis_source: Literal["LIVE_AI", "RULE_BASED"]
+    explanation: MisconceptionExplanation
+
+
+class ConfidencePatternsSummary(BaseModel):
+    high_confidence_incorrect_count: int
+    low_confidence_correct_count: int
+    concepts_with_repeated_errors: List[str]
+
+
+class MisconceptionReportResponse(BaseModel):
+    student_id: int
+    total_attempts_analyzed: int
+    total_incorrect_attempts: int
+    overall_status: Literal[
+        "misconceptions_detected",
+        "insufficient_evidence",
+        "no_misconceptions_detected",
+    ]
+    confidence_patterns_summary: ConfidencePatternsSummary
+    misconceptions: List[MisconceptionItemResponse]
+
+
+# --- Predictive Retention Engine schemas ---
+class RetentionConceptResponse(BaseModel):
+    concept: str
+    subject: str
+    retention_estimate: Optional[float] = None
+    memory_stability: Optional[float] = None
+    last_reviewed: Optional[datetime.datetime] = None
+    next_review: Optional[datetime.datetime] = None
+    recommended_interval_label: Optional[str] = None
+    review_priority: Literal["high", "medium", "low", "insufficient_history"]
+    evidence_count: int
+
+
+class RetentionReportResponse(BaseModel):
+    student_id: int
+    estimate_disclaimer: str
+    overall_status: Literal["active", "insufficient_history"]
+    high_priority_concepts: List[str]
+    concepts: List[RetentionConceptResponse]
+
+
+# --- Next Best Action (Intervention) schemas ---
+class NextBestActionItem(BaseModel):
+    action_type: Literal[
+        "misconception_correction",
+        "prerequisite_learning",
+        "conceptual_clarification",
+        "immediate_revision",
+        "foundational_teaching",
+        "confidence_reinforcement",
+        "advance_difficulty",
+        "diagnostic_baseline",
+    ]
+    concept: str
+    priority: int
+    reason: str
+    recommended_activity: str
+    expected_learning_outcome: str
+    verification_required: bool
+
+
+class NextBestActionResponse(BaseModel):
+    student_id: int
+    response_source: Literal["LIVE_AI", "RULE_BASED", "DEMO_FALLBACK"]
+    primary_action: NextBestActionItem
+    recommendations: List[NextBestActionItem]
+    ai_summary: str

@@ -4,23 +4,77 @@ from app.database import get_db
 from app.models.schemas_db import Student, StudyPlan
 from app.schemas.validation import StudyPlanCreate, StudyPlanResponse
 from app.services.agents import ExamStrategyAgent
-from typing import List
+from app.services.cognitive_engine import StudentNotFoundError
+from app.services.intervention_engine import InterventionEngine
+from typing import List, Optional
 
 router = APIRouter(prefix="/planner", tags=["Study Planner"])
 
 @router.get("/strategy/{days_remaining}")
-def get_emergency_strategy(days_remaining: int, student_id: int = None, db: Session = Depends(get_db)):
+def get_emergency_strategy(
+    days_remaining: int,
+    student_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
     goal = "engineering"
+    cognitive_recommendations = []
+    response_source = "DEMO_FALLBACK"
+
     if student_id:
         student = db.query(Student).filter(Student.id == student_id).first()
-        if student and student.learning_goal:
+        if not student:
+            raise HTTPException(status_code=404, detail="Student not found")
+        if student.learning_goal:
             goal = student.learning_goal
-            
+
+        action_plan = InterventionEngine.generate_next_actions(db, student_id)
+        cognitive_recommendations = action_plan["recommendations"]
+        response_source = action_plan["response_source"]
+
     timeline = ExamStrategyAgent.get_strategy_timeline(days_remaining, goal=goal)
+    if cognitive_recommendations:
+        priority_map = {1: "high", 2: "high", 3: "medium", 4: "medium", 5: "low"}
+        evidence_blocks = [
+            {
+                "day": f"Priority {rec['priority']}",
+                "task": f"[{rec['concept']}] {rec['recommended_activity']}",
+                "priority": priority_map.get(rec["priority"], "medium"),
+                "action_type": rec["action_type"],
+            }
+            for rec in cognitive_recommendations[:4]
+        ]
+        timeline = evidence_blocks
+        if response_source == "DEMO_FALLBACK":
+            response_source = "RULE_BASED"
+
     return {
         "days_remaining": days_remaining,
         "is_emergency_mode": days_remaining <= 20,
-        "recommended_timeline": timeline
+        "response_source": response_source,
+        "recommended_timeline": timeline,
+        "cognitive_recommendations": cognitive_recommendations,
+    }
+
+
+@router.get("/recommendations/{student_id}")
+def get_cognitive_study_recommendations(student_id: int, db: Session = Depends(get_db)):
+    """
+    Generate study recommendations from actual cognitive evidence without overwriting
+    existing user-created StudyPlan tasks.
+    """
+    try:
+        action_plan = InterventionEngine.generate_next_actions(db, student_id)
+    except StudentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    existing_tasks = db.query(StudyPlan).filter(StudyPlan.student_id == student_id).all()
+    return {
+        "student_id": student_id,
+        "response_source": action_plan["response_source"],
+        "ai_summary": action_plan["ai_summary"],
+        "primary_action": action_plan["primary_action"],
+        "recommended_actions": action_plan["recommendations"],
+        "existing_tasks_preserved": len(existing_tasks),
     }
 
 @router.post("/tasks", response_model=StudyPlanResponse)

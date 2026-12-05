@@ -21,7 +21,7 @@ class VoiceService:
                 client = genai.Client(api_key=settings.GEMINI_API_KEY)
                 
                 response = client.models.generate_content(
-                    model="gemini-2.5-flash-lite",
+                    model="gemini-3.5-flash-lite",
                     contents=[
                         types.Part.from_bytes(
                             data=audio_bytes,
@@ -89,7 +89,7 @@ class OCRService:
                 image = PIL.Image.open(io.BytesIO(image_bytes))
 
                 response = client.models.generate_content(
-                    model="gemini-2.5-flash-lite",
+                    model="gemini-3.5-flash-lite",
                     contents=[
                         "Extract all text from this student notebook/textbook image. "
                         "If it contains a math problem, identify the problem clearly. ",
