@@ -1,32 +1,47 @@
+<div align="center">
+
 # 🧠 EduMind AI — Adaptive Cognitive Learning System
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.13-009688?logo=fastapi&logoColor=white)
-![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?logo=google&logoColor=white)
-![Tests](https://img.shields.io/badge/Pytest-25%2F25%20Passing-22C55E)
+**Modeling *how* a student thinks, diagnosing *why* they struggle, predicting *when* they will forget, and prescribing the exact next learning intervention.**
 
-> **EduMind AI doesn't just grade answers—it models *how* a student thinks, diagnoses *why* they struggle, estimates *when* they will forget, and prescribes the exact next learning intervention.**
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-edumind--ai--26.web.app-7C3AED?style=for-the-badge&logo=firebase&logoColor=white)](https://edumind-ai-26.web.app)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.13-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
+[![Tests](https://img.shields.io/badge/Pytest-25%2F25%20Passing-22C55E?style=for-the-badge)](./edumind-ai-backend)
 
-Built by **Aditya Srivastav** (**Team TechOrbiters**).
+[🚀 Launch Live App](https://edumind-ai-26.web.app) • [🧭 Judge's 60-Second Tour](#-judges-60-second-tour) • [🏗️ Architecture](#️-system-architecture) • [📡 API Reference](#-api-overview) • [⚡ Quick Start](#-setup--running-locally)
+
+Built by **Aditya Srivastav** (**Team TechOrbiters**)
+
+</div>
 
 ---
 
-## 🚨 The Problem
-Conventional EdTech and quiz platforms treat learning as a flat percentage score:
-- **Illusion of Mastery**: A single lucky guess can look like 100% mastery.
-- **Confidence Blindness**: Grading ignores *confidence calibration*—missing the difference between a confident misconception and an uncertain guess.
-- **Static Remediation**: Repeating the same textbook explanation after an error wastes time without addressing missing prerequisites.
-- **No Forgetting Awareness**: Platforms rarely schedule revisions based on individual recall history and memory stability.
+## 🎯 Judge's 60-Second Tour
 
-## 💡 The EduMind AI Solution
-EduMind AI pairs **deterministic cognitive science algorithms** with **backend-only Gemini AI** to build a persistent **Student Cognitive Twin** backed by real database evidence (`LearningAttempt`, `ConceptMastery`, `RetentionReview`, `QuestionBank`).
+Want to see EduMind AI in action right away? Open **[edumind-ai-26.web.app](https://edumind-ai-26.web.app)** and follow this quick path:
+
+| Step | Where to Go | What to Observe |
+| :--- | :--- | :--- |
+| **1** | **Onboarding / Learner Twin** | Create a quick profile and view your persistent **Cognitive Twin** (mastery, calibration, evidence sufficiency). |
+| **2** | **Active Recall** | Answer a question and rate your **1–4 Confidence**. Intentionally miss a question with *High Confidence* to trigger misconception detection. |
+| **3** | **Insights Center** | Inspect **Misconception Detective** (`LIVE_AI` / `RULE_BASED` provenance) and the **Exponential-Decay Retention Forecast**. |
+| **4** | **AI Tutor UX** | Ask a question—the tutor adapts complexity to your mastery, avoids failed explanations, and asks a verification follow-up. |
+| **5** | **Study Planner** | See priority-ranked **Next Best Actions** (`P1`–`P5`) alongside your own persistent checklist tasks. |
+
+---
+
+## 🚨 The Problem vs. 💡 The EduMind AI Solution
+
+Conventional EdTech platforms treat learning as a flat percentage score. EduMind AI pairs **deterministic cognitive science algorithms** with **backend-only Gemini AI** to build a persistent **Student Cognitive Twin** backed by real database evidence (`LearningAttempt`, `ConceptMastery`, `RetentionReview`, `QuestionBank`).
 
 | Conventional Platforms | EduMind AI |
 | :--- | :--- |
-| Flat `%` quiz scores | **Recency- & difficulty-weighted mastery** with a minimum evidence threshold (`n ≥ 3`) |
+| Flat `%` quiz scores (1 lucky guess = 100%) | **Recency- & difficulty-weighted mastery** with `MIN_EVIDENCE_THRESHOLD = 3` |
 | Ignores student certainty | **1–4 Confidence Calibration** (`overconfident`, `underconfident`, `calibrated`) |
-| Generic "Wrong Answer" | **Misconception Detective** pinpointing recurring errors & prerequisite gaps |
+| Generic "Wrong Answer" feedback | **Misconception Detective** pinpointing recurring errors & prerequisite gaps |
 | Static review schedules | **Exponential-Decay Retention** $R(t) = R_0 \cdot e^{-t/S}$ with adaptive intervals |
 | One-size-fits-all chatbot | **Cognitive-Aware AI Tutor** adapting complexity, language & avoiding failed explanations |
 
@@ -34,35 +49,57 @@ EduMind AI pairs **deterministic cognitive science algorithms** with **backend-o
 
 ## ✨ Core Cognitive Innovations
 
-### 1. Cognitive Learning Engine & Digital Twin
+> Click any engine below to inspect its algorithm, thresholds, and provenance guarantees.
+
+<details>
+<summary><strong>1. Cognitive Learning Engine & Digital Twin</strong> — Recency- & difficulty-weighted mastery with evidence gating</summary>
+
 - Computes concept mastery strictly from persisted `LearningAttempt` rows using exponential recency decay ($\alpha = 0.8$) and difficulty weighting (`easy: 0.85`, `medium: 1.0`, `hard: 1.25`).
 - Enforces `MIN_EVIDENCE_THRESHOLD = 3` so a single correct answer never reports 100% mastery.
 - Tracks **Confidence Calibration Error** ($|\bar{c} - \text{accuracy}|$) and classifies `strengths`, `weaknesses`, `developing`, and `insufficient_evidence_concepts`.
 
-### 2. Misconception Detective
+</details>
+
+<details>
+<summary><strong>2. Misconception Detective</strong> — Recurring error clustering & prerequisite gap diagnosis</summary>
+
 - Groups incorrect attempts by `(student_id, concept)` and flags recurring errors (`evidence_count >= 2`).
 - Detects high-risk patterns: `high_confidence_incorrect`, `low_confidence_correct`, and `repeated_incorrect_on_concept`.
 - Sends actual recorded question, expected answer, student answer, and past mistakes to Gemini, strictly validated with Pydantic (`GeminiMisconceptionOutput`)—falling back cleanly to deterministic `RULE_BASED` diagnostics if AI is unavailable.
 
-### 3. Predictive Retention Engine
+</details>
+
+<details>
+<summary><strong>3. Predictive Retention Engine</strong> — Explainable exponential-decay forgetting curves</summary>
+
 - Estimates current concept retention using an explainable exponential-decay model:
   $$R(t) = R_0 \cdot \exp\left(-\frac{t}{S}\right)$$
 - Dynamically estimates memory stability $S$ (in days) from recall streaks, prior failures, spacing intervals, and question difficulty.
 - Schedules revisions: `10–30 minutes` on failed recall; `1 day` / `2 days` / `4 days` (scaling progressively on streaks) for low/medium/high confidence.
 - *Explicitly surfaced as a deterministic estimate based on recall history, not a clinically validated prediction.*
 
-### 4. Next Best Action Engine
-Priority-ranked decision engine combining mastery, misconceptions, calibration, and forgetting risk:
+</details>
+
+<details>
+<summary><strong>4. Next Best Action Engine</strong> — Priority-ranked intervention pipeline (P1–P5)</summary>
+
+Combines mastery, misconceptions, calibration, and forgetting risk into a ranked action queue:
 1. **P1**: `misconception_correction` & `prerequisite_learning`
 2. **P2**: `conceptual_clarification` (high-confidence errors) & `immediate_revision` (high forgetting risk)
 3. **P3**: `foundational_teaching` (low mastery)
 4. **P4**: `confidence_reinforcement` (low-confidence correct answers)
 5. **P5**: `advance_difficulty` (verified mastery ≥ 75%)
 
-### 5. Cognitive-Aware AI Tutor & Study Planner
+</details>
+
+<details>
+<summary><strong>5. Cognitive-Aware AI Tutor & Study Planner</strong> — Context-grounded & provenance-tagged</summary>
+
 - **AI Tutor (`TutorAgent`)**: Receives the student's `overall_mastery`, `weaknesses`, `misconceptions`, `preferred_language`, and `previous_explanations`—adapting complexity, avoiding repeated failed explanations, and asking a follow-up `verification_question`.
 - **Study Planner**: Generates evidence-backed study recommendations without overwriting user-created checklist tasks.
 - **Transparent Provenance**: Every AI/cognitive response clearly reports `LIVE_AI`, `RULE_BASED`, or `DEMO_FALLBACK`.
+
+</details>
 
 ---
 
@@ -96,6 +133,7 @@ flowchart TD
 ---
 
 ## 🛠️ Technology Stack
+
 - **Frontend**: Next.js 16 (`output: "export"`), React 19, TypeScript, Tailwind CSS v4, Zustand, Recharts, Framer Motion, Lucide Icons, `canvas-confetti`.
 - **Backend**: FastAPI, Uvicorn, SQLAlchemy 2.x, Pydantic v2 (`pydantic-settings`), `google-genai`, `pytest`.
 - **Database & Deployment**: SQLite (`edumind.db`) for local development / PostgreSQL via `DATABASE_URL`; Firebase Hosting (`firebase.json` serving `edumind-ai/out`); Docker (`edumind-ai-backend/Dockerfile`).
@@ -103,6 +141,9 @@ flowchart TD
 ---
 
 ## 📡 API Overview
+
+<details>
+<summary><strong>View All 11 Core REST & WebSocket Endpoints</strong></summary>
 
 | Endpoint | Method | Purpose |
 | :--- | :--- | :--- |
@@ -117,6 +158,8 @@ flowchart TD
 | `/api/v1/quiz/submit` | `POST` | Legacy quiz score submission (preserved for compatibility) |
 | `/api/v1/tutor/chat` & `/ws/tutor/{student_id}` | `POST` / `WS` | Cognitive-aware AI Tutor with verification follow-ups |
 | `/api/v1/planner/recommendations/{student_id}` | `GET` | Evidence-backed study recommendations (preserves user tasks) |
+
+</details>
 
 ---
 
@@ -156,7 +199,10 @@ npm run dev
 
 ## 🧪 Verification & Live Hackathon Demo
 
-### Run Automated Tests & Checks
+<details>
+<summary><strong>Run Automated Tests & the 9-Step Live Demo Scenario</strong></summary>
+
+### Automated Tests & Checks
 ```powershell
 # Backend (25/25 unit, integration, security, adaptive quiz, and E2E tests)
 cd edumind-ai-backend
@@ -169,13 +215,15 @@ npx tsc --noEmit
 npm run build
 ```
 
-### Run the 9-Step Live Demo Scenario
+### 9-Step Live Demo Scenario
 With the backend running:
 ```powershell
 cd edumind-ai-backend
 .\venv\Scripts\python.exe scripts\run_demo_scenario.py
 ```
-Exercises onboarding $\rightarrow$ diagnostic quiz $\rightarrow$ repeated high-confidence errors $\rightarrow$ Cognitive Twin $\rightarrow$ Misconception Detective (`LIVE_AI`) $\rightarrow$ Cognitive-Aware AI Tutor $\rightarrow$ adaptive prerequisite question $\rightarrow$ updated mastery $\rightarrow$ retention forecast $\rightarrow$ Next Best Action.
+Exercises: `onboarding` → `diagnostic quiz` → `repeated high-confidence errors` → `Cognitive Twin` → `Misconception Detective (LIVE_AI)` → `Cognitive-Aware AI Tutor` → `adaptive prerequisite question` → `updated mastery` → `retention forecast` → `Next Best Action`.
+
+</details>
 
 ---
 
@@ -183,3 +231,9 @@ Exercises onboarding $\rightarrow$ diagnostic quiz $\rightarrow$ repeated high-c
 - **Auxiliary Modules**: `LearningGraph.tsx` displays a static concept topology, and `VoiceTutor.tsx` relies on browser Web Speech API (`SpeechRecognition` / `speechSynthesis`) with text AI Tutor as fallback.
 - **Retention Estimates**: Retention values are deterministic exponential-decay estimates from recorded recall history, not clinically validated predictions.
 - **Optional Password on Quick Onboarding**: Quick onboarding supports optional passwords for fast hackathon demos; returning students with password-protected accounts must supply their password to log in.
+
+---
+
+<div align="center">
+Made with ❤️ by <strong>Team TechOrbiters</strong> • <a href="https://edumind-ai-26.web.app">edumind-ai-26.web.app</a>
+</div>
