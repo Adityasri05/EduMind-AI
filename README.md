@@ -30,8 +30,7 @@ Want to see EduMind AI in action right away? Open **[edumind-ai-26.web.app](http
 | **3** | **Insights Center** | Inspect **Misconception Detective** (`LIVE_AI` / `RULE_BASED` provenance) and the **Exponential-Decay Retention Forecast**. |
 | **4** | **AI Tutor UX** | Ask a question—the tutor adapts complexity to your mastery, avoids failed explanations, and asks a verification follow-up. |
 | **5** | **Study Planner** | See priority-ranked **Next Best Actions** (`P1`–`P5`) alongside your own persistent checklist tasks. |
-
-## 📽️ Video Demo 
+ 
 🎥 **Project Walkthrough:** [Watch Demo](https://drive.google.com/file/d/1ytfCiSJ0RPyh_NSPqBJCzVBZwF7NSkT2/view?usp=sharing)
 ---
 
