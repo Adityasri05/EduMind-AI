@@ -13,7 +13,7 @@
 
 [🚀 Launch Live App](https://edumind-ai-26.web.app) • [🧭 Judge's 60-Second Tour](#-judges-60-second-tour) • [🏗️ Architecture](#️-system-architecture) • [📡 API Reference](#-api-overview) • [⚡ Quick Start](#-setup--running-locally)
 
-Built by **Aditya Srivastav** (**Team TechOrbiters**)
+Built by **Aditya Srivastav**
 
 </div>
 
@@ -235,6 +235,31 @@ Exercises: `onboarding` → `diagnostic quiz` → `repeated high-confidence erro
 
 ---
 
+## 📷 Demo Pictures
+
+<img width="517" height="298" alt="Screenshot 2026-12-05 232932" src="https://github.com/user-attachments/assets/6f3790d6-c538-4b92-a17f-3d44012690cd" />
+
+<img width="529" height="275" alt="Screenshot 2026-12-05 233005" src="https://github.com/user-attachments/assets/b7be9158-3f81-445d-bb63-8b9a8050f2ec" />
+
+
+<img width="551" height="296" alt="Screenshot 2026-12-05 233143" src="https://github.com/user-attachments/assets/a3c95260-7e32-42bc-8386-b4fba66c05a9" />
+
+<img width="535" height="296" alt="Screenshot 2026-12-05 233211" src="https://github.com/user-attachments/assets/d0df72b7-bd54-4a74-93af-6506bae42e26" />
+
+<img width="531" height="297" alt="Screenshot 2026-12-05 233228" src="https://github.com/user-attachments/assets/241b5397-3a70-45c5-879d-2d7c95cf7459" />
+
+<img width="536" height="296" alt="Screenshot 2026-12-05 233258" src="https://github.com/user-attachments/assets/a6113afb-401d-4fa9-acd8-f3ef47ad4bdd" />
+
+<img width="530" height="296" alt="Screenshot 2026-12-05 233325" src="https://github.com/user-attachments/assets/6e3f5d49-a85d-4139-bd05-ded93f56faf5" />
+
+<img width="523" height="297" alt="Screenshot 2026-12-05 233347" src="https://github.com/user-attachments/assets/9fcabfa3-e033-42c3-bc43-8325eeaa8d24" />
+
+<img width="523" height="296" alt="Screenshot 2026-12-05 233419" src="https://github.com/user-attachments/assets/78f8df17-ece6-418e-8c7f-155e343f49d2" />
+
+
+
+---
+
 <div align="center">
-Made with ❤️ by <strong>Team TechOrbiters</strong> • <a href="https://edumind-ai-26.web.app">edumind-ai-26.web.app</a>
+Made with ❤️ by <strong>Aditya Srivastav</strong> • <a href="https://edumind-ai-26.web.app">edumind-ai-26.web.app</a>
 </div>
