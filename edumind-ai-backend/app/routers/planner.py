@@ -4,6 +4,7 @@ from app.database import get_db
 from app.models.schemas_db import Student, StudyPlan
 from app.schemas.validation import StudyPlanCreate, StudyPlanResponse
 from app.services.agents import ExamStrategyAgent
+from app.services.auth_utils import get_current_student, verify_student_ownership
 from app.services.cognitive_engine import StudentNotFoundError
 from app.services.intervention_engine import InterventionEngine
 from typing import List, Optional
@@ -15,12 +16,14 @@ def get_emergency_strategy(
     days_remaining: int,
     student_id: Optional[int] = None,
     db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
 ):
     goal = "engineering"
     cognitive_recommendations = []
     response_source = "DEMO_FALLBACK"
 
     if student_id:
+        verify_student_ownership(current_student, student_id)
         student = db.query(Student).filter(Student.id == student_id).first()
         if not student:
             raise HTTPException(status_code=404, detail="Student not found")
@@ -57,11 +60,16 @@ def get_emergency_strategy(
 
 
 @router.get("/recommendations/{student_id}")
-def get_cognitive_study_recommendations(student_id: int, db: Session = Depends(get_db)):
+def get_cognitive_study_recommendations(
+    student_id: int,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
     """
     Generate study recommendations from actual cognitive evidence without overwriting
     existing user-created StudyPlan tasks.
     """
+    verify_student_ownership(current_student, student_id)
     try:
         action_plan = InterventionEngine.generate_next_actions(db, student_id)
     except StudentNotFoundError as exc:
@@ -81,8 +89,10 @@ def get_cognitive_study_recommendations(student_id: int, db: Session = Depends(g
 def create_study_task(
     student_id: int,
     task_in: StudyPlanCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
 ):
+    verify_student_ownership(current_student, student_id)
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
@@ -100,15 +110,25 @@ def create_study_task(
     return new_task
 
 @router.get("/tasks/{student_id}", response_model=List[StudyPlanResponse])
-def get_student_tasks(student_id: int, db: Session = Depends(get_db)):
+def get_student_tasks(
+    student_id: int,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
+    verify_student_ownership(current_student, student_id)
     tasks = db.query(StudyPlan).filter(StudyPlan.student_id == student_id).all()
     return tasks
 
 @router.post("/tasks/{task_id}/toggle", response_model=StudyPlanResponse)
-def toggle_task(task_id: int, db: Session = Depends(get_db)):
+def toggle_task(
+    task_id: int,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
     task = db.query(StudyPlan).filter(StudyPlan.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
+    verify_student_ownership(current_student, task.student_id)
 
     task.completed = not task.completed
     db.commit()

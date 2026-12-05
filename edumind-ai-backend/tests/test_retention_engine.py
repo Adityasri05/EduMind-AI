@@ -16,6 +16,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models.schemas_db import RetentionReview, SpacedRepetitionCard, Student
+from app.services.auth_utils import create_access_token
 from app.services.retention_engine import PredictiveRetentionEngine
 
 
@@ -50,16 +51,18 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
-def _create_student(db_session, name: str = "Retention Student") -> Student:
+def _create_student(db_session, name: str = "Retention Student", client=None) -> Student:
     student = Student(name=name)
     db_session.add(student)
     db_session.commit()
     db_session.refresh(student)
+    if client is not None:
+        client.headers.update({"Authorization": f"Bearer {create_access_token(student.id)}"})
     return student
 
 
 def test_successful_recall_intervals_and_spaced_card_sync(client, db_session):
-    student = _create_student(db_session, "SuccessRecallStudent")
+    student = _create_student(db_session, "SuccessRecallStudent", client=client)
 
     # Add an existing spaced repetition card to verify reuse/sync
     card = SpacedRepetitionCard(
@@ -139,7 +142,7 @@ def test_successful_recall_intervals_and_spaced_card_sync(client, db_session):
 
 
 def test_failed_recall_schedules_10_to_30_minutes_and_high_priority(client, db_session):
-    student = _create_student(db_session, "FailedRecallStudent")
+    student = _create_student(db_session, "FailedRecallStudent", client=client)
 
     resp = client.post(
         "/api/v1/cognitive/attempt",
@@ -212,7 +215,7 @@ def test_exponential_decay_over_time(db_session):
 
 
 def test_insufficient_history_does_not_invent_predictions(client, db_session):
-    student = _create_student(db_session, "NoHistoryStudent")
+    student = _create_student(db_session, "NoHistoryStudent", client=client)
 
     resp = client.get(f"/api/v1/cognitive/retention/{student.id}")
     assert resp.status_code == 200
@@ -224,5 +227,5 @@ def test_insufficient_history_does_not_invent_predictions(client, db_session):
     assert data["concepts"] == []
     assert "estimate" in data["estimate_disclaimer"].lower()
 
-    # Unknown student returns 404
-    assert client.get("/api/v1/cognitive/retention/99999").status_code == 404
+    # Cross-student access returns 403
+    assert client.get("/api/v1/cognitive/retention/99999").status_code == 403

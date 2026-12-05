@@ -4,7 +4,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.13-009688?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?logo=google&logoColor=white)
-![Tests](https://img.shields.io/badge/Pytest-22%2F22%20Passing-22C55E)
+![Tests](https://img.shields.io/badge/Pytest-25%2F25%20Passing-22C55E)
 
 > **EduMind AI doesn't just grade answers—it models *how* a student thinks, diagnoses *why* they struggle, estimates *when* they will forget, and prescribes the exact next learning intervention.**
 
@@ -158,7 +158,7 @@ npm run dev
 
 ### Run Automated Tests & Checks
 ```powershell
-# Backend (22/22 unit, integration, adaptive quiz, and E2E tests)
+# Backend (25/25 unit, integration, security, adaptive quiz, and E2E tests)
 cd edumind-ai-backend
 .\venv\Scripts\python.exe -m pytest -v
 
@@ -180,6 +180,6 @@ Exercises onboarding $\rightarrow$ diagnostic quiz $\rightarrow$ repeated high-c
 ---
 
 ## ⚠️ Known Limitations
-- **Authentication**: Cognitive endpoints scope data by `student_id` without JWT bearer enforcement; production deployment should add JWT middleware.
-- **Auxiliary Modules**: `LearningGraph.tsx` displays a static concept topology, `VoiceTutor.tsx` uses browser Web Speech API, and Zustand checklist/circle state is session-scoped.
+- **Auxiliary Modules**: `LearningGraph.tsx` displays a static concept topology, and `VoiceTutor.tsx` relies on browser Web Speech API (`SpeechRecognition` / `speechSynthesis`) with text AI Tutor as fallback.
 - **Retention Estimates**: Retention values are deterministic exponential-decay estimates from recorded recall history, not clinically validated predictions.
+- **Optional Password on Quick Onboarding**: Quick onboarding supports optional passwords for fast hackathon demos; returning students with password-protected accounts must supply their password to log in.

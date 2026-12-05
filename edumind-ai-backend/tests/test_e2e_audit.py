@@ -62,6 +62,7 @@ def test_complete_end_to_end_learning_scenario(client, db_session, monkeypatch):
     )
     assert reg.status_code == 200
     student_id = reg.json()["id"]
+    client.headers.update({"Authorization": f"Bearer {reg.json()['access_token']}"})
 
     # 2-4. Attempt multiple questions on one concept (correct & incorrect, varying confidence)
     q1 = client.get(f"/api/v1/quiz/generate?chapter=Wave%20Optics&difficulty=medium&student_id={student_id}")

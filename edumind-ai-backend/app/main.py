@@ -17,10 +17,15 @@ app = FastAPI(
     description="Scalable Adaptive Learning Operating System (EduMind AI)"
 )
 
-# Configure CORS
+# Configure CORS from environment (no wildcard origins in production)
+allowed_origins = [
+    origin.strip()
+    for origin in settings.ALLOWED_ORIGINS.split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -42,6 +47,14 @@ def get_root():
         "app_name": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "docs_url": "/docs"
+    }
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "ok",
+        "service": settings.PROJECT_NAME,
+        "version": settings.VERSION,
     }
 
 # --- WebSocket Connection Manager ---
@@ -67,6 +80,20 @@ manager = ConnectionManager()
 async def websocket_endpoint(websocket: WebSocket, student_id: int):
     from app.database import SessionLocal
     from app.models.schemas_db import Student
+    from app.services.auth_utils import decode_student_id_from_token
+
+    token = websocket.query_params.get("token")
+    if not token:
+        await websocket.close(code=1008)
+        return
+    try:
+        token_student_id = decode_student_id_from_token(token)
+        if token_student_id != student_id:
+            await websocket.close(code=1008)
+            return
+    except Exception:
+        await websocket.close(code=1008)
+        return
 
     await manager.connect(student_id, websocket)
     

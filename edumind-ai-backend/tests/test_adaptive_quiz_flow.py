@@ -16,6 +16,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.models.schemas_db import QuestionBank, Student
 from app.services import agents as agent_service
+from app.services.auth_utils import create_access_token
 
 
 @pytest.fixture()
@@ -49,19 +50,19 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
-def _create_student(db_session, name: str = "QuizStudent") -> Student:
+def _create_student(db_session, name: str = "QuizStudent") -> tuple[Student, dict]:
     student = Student(name=name)
     db_session.add(student)
     db_session.commit()
     db_session.refresh(student)
-    return student
+    return student, {"Authorization": f"Bearer {create_access_token(student.id)}"}
 
 
 def test_question_bank_persistence_and_full_quiz_submission_flow(
     client, db_session, monkeypatch
 ):
     monkeypatch.setattr(agent_service, "client", None)
-    student = _create_student(db_session, "FullFlowStudent")
+    student, headers = _create_student(db_session, "FullFlowStudent")
 
     # 1. Generate question -> persisted in QuestionBank (not random ID)
     q_resp = client.get(
@@ -76,6 +77,7 @@ def test_question_bank_persistence_and_full_quiz_submission_flow(
     # 2. Submit individual attempt to cognitive API + legacy /quiz/submit
     attempt_resp = client.post(
         "/api/v1/cognitive/attempt",
+        headers=headers,
         json={
             "student_id": student.id,
             "question_id": q_data["id"],
@@ -94,13 +96,14 @@ def test_question_bank_persistence_and_full_quiz_submission_flow(
     assert attempt_resp.json()["attempt"]["question_id"] == q_data["id"]
 
     legacy_resp = client.post(
-        f"/api/v1/quiz/submit?student_id={student.id}&subject={q_data['subject']}&chapter={q_data['chapter']}&score=100"
+        f"/api/v1/quiz/submit?student_id={student.id}&subject={q_data['subject']}&chapter={q_data['chapter']}&score=100",
+        headers=headers,
     )
     assert legacy_resp.status_code == 200
 
     # 3. Fetch misconceptions & next-action
-    assert client.get(f"/api/v1/cognitive/misconceptions/{student.id}").status_code == 200
-    assert client.get(f"/api/v1/cognitive/next-action/{student.id}").status_code == 200
+    assert client.get(f"/api/v1/cognitive/misconceptions/{student.id}", headers=headers).status_code == 200
+    assert client.get(f"/api/v1/cognitive/next-action/{student.id}", headers=headers).status_code == 200
 
     # 4. High confidence correct -> next question increases difficulty to hard
     next_q = client.get(
@@ -115,10 +118,11 @@ def test_adaptive_rules_repeated_errors_low_conf_and_mastery_progression(
     monkeypatch.setattr(agent_service, "client", None)
 
     # Rule 1: Repeated incorrect -> reduce difficulty & teach prerequisite
-    s_err = _create_student(db_session, "ErrStudent")
+    s_err, h_err = _create_student(db_session, "ErrStudent")
     for _ in range(2):
         client.post(
             "/api/v1/cognitive/attempt",
+            headers=h_err,
             json={
                 "student_id": s_err.id,
                 "subject": "Mathematics",
@@ -135,9 +139,10 @@ def test_adaptive_rules_repeated_errors_low_conf_and_mastery_progression(
     assert q_err["chapter"] == "Derivatives & Power Series"
 
     # Rule 2: Correct with low confidence -> reinforce same concept & difficulty
-    s_low = _create_student(db_session, "LowConfStudent")
+    s_low, h_low = _create_student(db_session, "LowConfStudent")
     client.post(
         "/api/v1/cognitive/attempt",
+        headers=h_low,
         json={
             "student_id": s_low.id,
             "subject": "Physics",
@@ -154,10 +159,11 @@ def test_adaptive_rules_repeated_errors_low_conf_and_mastery_progression(
     assert q_low["difficulty_level"] == "medium"
 
     # Rule 4: Repeated successful performance (>=3 attempts, >=75% mastery) -> more challenging concept
-    s_master = _create_student(db_session, "MasterStudent")
+    s_master, h_master = _create_student(db_session, "MasterStudent")
     for _ in range(3):
         client.post(
             "/api/v1/cognitive/attempt",
+            headers=h_master,
             json={
                 "student_id": s_master.id,
                 "subject": "Mathematics",

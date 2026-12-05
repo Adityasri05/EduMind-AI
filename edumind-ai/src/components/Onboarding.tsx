@@ -10,7 +10,11 @@ interface OnboardingProps {
 }
 
 export default function Onboarding({ onComplete }: OnboardingProps) {
-  const { setOnboardingData } = useStore();
+  const { setOnboardingData, loginStudent } = useStore();
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [goal, setGoal] = useState<LearningGoal>('engineering');
@@ -56,12 +60,34 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
       setStep(step + 1);
     } else if (!isSaving) {
       setIsSaving(true);
+      setAuthError(null);
       try {
-        await setOnboardingData(name || 'Aria Carter', goal, lang, style, selectedSubjects);
+        await setOnboardingData(name || 'Student', goal, lang, style, selectedSubjects);
         onComplete();
+      } catch (err: any) {
+        setAuthError(
+          err?.message
+            ? `Registration failed: ${err.message}`
+            : 'Unable to register. Please verify the backend server is running.'
+        );
       } finally {
         setIsSaving(false);
       }
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginIdentifier.trim() || isSaving) return;
+    setIsSaving(true);
+    setAuthError(null);
+    try {
+      await loginStudent(loginIdentifier.trim(), loginPassword);
+      onComplete();
+    } catch (err: any) {
+      setAuthError(err?.message || 'Sign in failed. Please check your credentials.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -91,6 +117,56 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
       >
         {/* Sleek top colored line */}
         <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-purple-500 to-cyan-400" />
+
+        <div className="flex justify-end mb-3 relative z-10">
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode(authMode === 'register' ? 'login' : 'register');
+              setAuthError(null);
+            }}
+            className="text-xs font-bold text-cyan-400 hover:underline"
+          >
+            {authMode === 'register' ? 'Returning student? Sign in' : 'New student? Create account'}
+          </button>
+        </div>
+
+        {authError && (
+          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 relative z-10">
+            {authError}
+          </div>
+        )}
+
+        {authMode === 'login' ? (
+          <form onSubmit={handleLogin} className="space-y-4 relative z-10">
+            <h2 className="text-2xl font-black text-white">Welcome Back</h2>
+            <p className="text-xs text-gray-400">
+              Sign in with your name, email, or phone number to load your Cognitive Twin.
+            </p>
+            <input
+              type="text"
+              placeholder="Name, email, or phone"
+              value={loginIdentifier}
+              onChange={(e) => setLoginIdentifier(e.target.value)}
+              className="w-full bg-gray-950/70 border border-gray-800 rounded-xl py-3 px-4 text-sm text-white outline-none focus:border-purple-500"
+            />
+            <input
+              type="password"
+              placeholder="Password (optional if not set)"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              className="w-full bg-gray-950/70 border border-gray-800 rounded-xl py-3 px-4 text-sm text-white outline-none focus:border-purple-500"
+            />
+            <button
+              type="submit"
+              disabled={isSaving || !loginIdentifier.trim()}
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-bold text-sm disabled:opacity-50"
+            >
+              {isSaving ? 'Signing in...' : 'Sign In & Load Cognitive Twin'}
+            </button>
+          </form>
+        ) : (
+        <>
 
         {/* Step Header */}
         <div className="flex justify-between items-center mb-8 relative z-10">
@@ -320,10 +396,12 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
               step === 1 && !name.trim() ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
-            <span>{step === 5 ? 'Launch Platform!' : 'Continue'}</span>
+            <span>{isSaving ? 'Creating Profile...' : step === 5 ? 'Launch Platform!' : 'Continue'}</span>
             <ArrowRight className="h-4.5 w-4.5" />
           </button>
         </div>
+        </>
+        )}
       </motion.div>
     </div>
   );

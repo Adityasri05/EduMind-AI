@@ -13,24 +13,82 @@ class StudentBase(BaseModel):
     learning_goal: str = "engineering"
     preferred_language: str = "english"
     learning_style: str = "visual"
-    retention_score: float = 84.0
-    readiness_score: float = 78.0
+    retention_score: float = 0.0
+    readiness_score: float = 0.0
 
 class StudentCreate(StudentBase):
     phone_number: Optional[str] = None
     email: Optional[str] = None
+    password: Optional[str] = None
+
+
+class StudentLogin(BaseModel):
+    identifier: str = Field(..., min_length=1)
+    password: Optional[str] = None
+
 
 class StudentResponse(StudentBase):
     id: int
+    email: Optional[str] = None
+    onboarding_completed: bool = False
+    profile_picture: Optional[str] = None
+    age_range: Optional[str] = None
+    education_level: Optional[str] = None
+    institution_name: Optional[str] = None
+    academic_year: Optional[str] = None
+    primary_subjects: List[str] = Field(default_factory=list)
+    daily_study_availability: Optional[str] = None
+    session_duration: Optional[str] = None
+    learning_goals: List[str] = Field(default_factory=list)
     xp: int
     streak: int
     level: int
     study_hours: float
     offline_mode: bool
     created_at: datetime.datetime
+    access_token: Optional[str] = None
+    token_type: Optional[str] = "bearer"
 
     class Config:
         from_attributes = True
+
+
+class StudentProfileUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    profile_picture: Optional[str] = Field(default=None, max_length=500)
+    age_range: Optional[str] = Field(default=None, max_length=40)
+    education_level: Optional[str] = Field(default=None, max_length=80)
+    institution_name: Optional[str] = Field(default=None, max_length=160)
+    class_level: Optional[str] = Field(default=None, max_length=80)
+    academic_year: Optional[str] = Field(default=None, max_length=60)
+    primary_subjects: Optional[List[str]] = None
+    learning_style: Optional[str] = Field(default=None, max_length=40)
+    preferred_language: Optional[str] = Field(default=None, max_length=40)
+    daily_study_availability: Optional[str] = Field(default=None, max_length=60)
+    session_duration: Optional[str] = Field(default=None, max_length=60)
+    learning_goals: Optional[List[str]] = None
+
+
+class StudentOnboardingComplete(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=120)
+    profile_picture: Optional[str] = Field(default=None, max_length=500)
+    age_range: Optional[str] = Field(default=None, max_length=40)
+    education_level: str = Field(..., min_length=1, max_length=80)
+    institution_name: Optional[str] = Field(default=None, max_length=160)
+    class_level: str = Field(..., min_length=1, max_length=80)
+    academic_year: str = Field(..., min_length=1, max_length=60)
+    primary_subjects: List[str] = Field(..., min_length=1)
+    learning_style: str = Field(..., min_length=1, max_length=40)
+    preferred_language: str = Field(..., min_length=1, max_length=40)
+    daily_study_availability: str = Field(..., min_length=1, max_length=60)
+    session_duration: str = Field(..., min_length=1, max_length=60)
+    learning_goals: List[str] = Field(..., min_length=1)
+
+
+class OnboardingStatusResponse(BaseModel):
+    student_id: int
+    onboarding_completed: bool
+    missing_fields: List[str] = Field(default_factory=list)
 
 # --- Chat schemas ---
 class ChatMessageBase(BaseModel):
@@ -128,6 +186,7 @@ class StudyCircleResponse(BaseModel):
 class LearningAttemptCreate(BaseModel):
     student_id: int = Field(..., gt=0)
     question_id: Optional[int] = Field(default=None, gt=0)
+    selected_option: Optional[int] = Field(default=None, ge=0, le=3)
     subject: str = Field(..., min_length=1, max_length=120)
     concept: str = Field(..., min_length=1, max_length=120)
     is_correct: bool

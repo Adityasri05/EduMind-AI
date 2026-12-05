@@ -17,6 +17,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.models.schemas_db import Student, StudyPlan
 from app.services import agents as agent_service
+from app.services.auth_utils import create_access_token
 
 
 @pytest.fixture()
@@ -51,12 +52,14 @@ def client(db_session):
 
 
 def _create_student(
-    db_session, name: str = "ActionStudent", language: str = "spanish"
+    db_session, name: str = "ActionStudent", language: str = "spanish", client=None
 ) -> Student:
     student = Student(name=name, preferred_language=language, learning_goal="engineering")
     db_session.add(student)
     db_session.commit()
     db_session.refresh(student)
+    if client is not None:
+        client.headers.update({"Authorization": f"Bearer {create_access_token(student.id)}"})
     return student
 
 
@@ -64,7 +67,7 @@ def test_next_best_action_covers_decision_rules_and_priority_ordering(
     client, db_session, monkeypatch
 ):
     monkeypatch.setattr(agent_service, "client", None)
-    student = _create_student(db_session, "MultiSignalStudent")
+    student = _create_student(db_session, "MultiSignalStudent", client=client)
 
     # 1. Repeated high-confidence incorrect on Wave Optics -> misconception_correction,
     #    prerequisite_learning, conceptual_clarification, immediate_revision, foundational_teaching
@@ -142,7 +145,7 @@ def test_next_best_action_covers_decision_rules_and_priority_ordering(
 def test_next_best_action_baseline_for_new_student_and_live_ai(
     client, db_session, monkeypatch
 ):
-    student = _create_student(db_session, "FreshStudent")
+    student = _create_student(db_session, "FreshStudent", client=client)
 
     monkeypatch.setattr(agent_service, "client", None)
     resp = client.get(f"/api/v1/cognitive/next-action/{student.id}")
@@ -164,13 +167,13 @@ def test_next_best_action_baseline_for_new_student_and_live_ai(
     assert live_data["response_source"] == "LIVE_AI"
     assert "diagnostic quiz" in live_data["ai_summary"]
 
-    assert client.get("/api/v1/cognitive/next-action/99999").status_code == 404
+    assert client.get("/api/v1/cognitive/next-action/99999").status_code == 403
 
 
 def test_cognitive_aware_tutor_integration_rule_based_and_live_ai(
     client, db_session, monkeypatch
 ):
-    student = _create_student(db_session, "TutorStudent", language="spanish")
+    student = _create_student(db_session, "TutorStudent", language="spanish", client=client)
 
     # Seed repeated error on Wave Optics
     for _ in range(2):
@@ -248,7 +251,7 @@ def test_study_planner_uses_cognitive_evidence_and_preserves_user_tasks(
     client, db_session, monkeypatch
 ):
     monkeypatch.setattr(agent_service, "client", None)
-    student = _create_student(db_session, "PlannerStudent")
+    student = _create_student(db_session, "PlannerStudent", client=client)
 
     # User creates a custom study task first
     create_resp = client.post(

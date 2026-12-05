@@ -25,6 +25,27 @@ def ensure_sqlite_columns():
                 text("SELECT name FROM sqlite_master WHERE type='table'")
             ).fetchall()
         }
+        if "students" in tables:
+            student_cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(students)")).fetchall()
+            }
+            for col_name, col_def in [
+                ("password_hash", "VARCHAR"),
+                ("onboarding_completed", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("profile_picture", "VARCHAR"),
+                ("age_range", "VARCHAR"),
+                ("education_level", "VARCHAR"),
+                ("institution_name", "VARCHAR"),
+                ("academic_year", "VARCHAR"),
+                ("primary_subjects", "TEXT"),
+                ("daily_study_availability", "VARCHAR"),
+                ("session_duration", "VARCHAR"),
+                ("learning_goals", "TEXT"),
+            ]:
+                if col_name not in student_cols:
+                    conn.execute(text(f"ALTER TABLE students ADD COLUMN {col_name} {col_def}"))
+
         if "learning_attempts" in tables:
             existing_cols = {
                 row[1]

@@ -11,6 +11,7 @@ export default function VoiceTutor() {
   const [status, setStatus] = useState<'idle' | 'listening' | 'speaking'>('idle');
   const [transcript, setTranscript] = useState('Tap the microphone to start your voice learning session...');
   const [aiResponse, setAiResponse] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = React.useRef<any>(null);
 
   const handleMicPress = () => {
@@ -29,13 +30,17 @@ export default function VoiceTutor() {
       return;
     }
 
-    if (!('webkitSpeechRecognition' in window)) {
-      alert('Speech Recognition is unsupported on your browser. Please try Google Chrome.');
+    const SpeechRecognitionCtor =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+      setVoiceError(
+        'Browser Speech Recognition is unsupported here. Please use Google Chrome or switch to the text AI Tutor tab.'
+      );
       return;
     }
 
-    const SpeechRecognition = (window as any).webkitSpeechRecognition;
-    const rec = new SpeechRecognition();
+    setVoiceError(null);
+    const rec = new SpeechRecognitionCtor();
     recognitionRef.current = rec;
     rec.continuous = false;
     rec.interimResults = false;
@@ -56,24 +61,47 @@ export default function VoiceTutor() {
     };
 
     rec.onresult = async (event: any) => {
-      const speechToText = event.results[0][0].transcript;
+      const speechToText = event.results?.[0]?.[0]?.transcript?.trim() || '';
+      if (!speechToText) {
+        setVoiceError('No speech was detected. Please speak clearly and try again.');
+        setStatus('idle');
+        return;
+      }
       setTranscript(speechToText);
-      
+
+      if (!studentId) {
+        setVoiceError('Please sign in first so your voice session can be linked to your profile.');
+        setStatus('idle');
+        return;
+      }
+
       try {
-        const response = await api.askTutor(studentId || 1, speechToText);
+        const response = await api.askTutor(studentId, speechToText);
         setAiResponse(response.message_text);
         setStatus('speaking');
         addXp(15);
         triggerUtterance(response.message_text);
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error fetching voice response:', err);
-        setAiResponse('Apologies! I encountered an error. Please try again.');
-        setStatus('speaking');
+        setVoiceError(
+          err?.message
+            ? `Voice Tutor backend error: ${err.message}`
+            : 'Unable to reach the AI Tutor backend.'
+        );
+        setStatus('idle');
       }
     };
 
-    rec.onerror = () => {
+    rec.onerror = (event: any) => {
       setStatus('idle');
+      const code = event?.error || 'unknown';
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        setVoiceError('Microphone permission denied. Please allow microphone access in your browser.');
+      } else if (code === 'no-speech') {
+        setVoiceError('No speech detected. Tap the microphone and try again.');
+      } else {
+        setVoiceError(`Speech recognition error (${code}). You can use the text AI Tutor as a fallback.`);
+      }
       setTranscript('Tap the microphone to start your voice learning session...');
     };
 
@@ -117,6 +145,11 @@ export default function VoiceTutor() {
 
       {/* Voice Status Badge */}
       <div className="mb-8">
+        {voiceError && (
+          <div className="mb-4 max-w-md mx-auto p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200">
+            {voiceError}
+          </div>
+        )}
         <span className={`px-4 py-1.5 rounded-full border text-xs font-bold uppercase tracking-wider ${
           status === 'listening' ? 'border-red-500/30 bg-red-500/10 text-red-400 animate-pulse' :
           status === 'speaking' ? 'border-purple-500/30 bg-purple-500/10 text-purple-400' :

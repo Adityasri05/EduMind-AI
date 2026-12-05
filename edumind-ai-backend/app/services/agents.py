@@ -58,22 +58,26 @@ def _call_gemini(prompt: str, response_json: bool = False) -> str | None:
 
 
 def _parse_json_safe(text: str | None, fallback: dict | list | None = None):
-    """Safely parse JSON from Gemini response text."""
+    """Safely parse JSON from Gemini response text, tolerating unescaped LaTeX backslashes."""
     if not text:
         return fallback
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.split("\n")
+        lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines)
     try:
-        # Strip markdown code fences if present
-        cleaned = text.strip()
-        if cleaned.startswith("```"):
-            lines = cleaned.split("\n")
-            lines = lines[1:]  # remove opening fence
-            if lines and lines[-1].strip() == "```":
-                lines = lines[:-1]
-            cleaned = "\n".join(lines)
         return json.loads(cleaned)
-    except (json.JSONDecodeError, ValueError) as e:
-        logger.warning("Failed to parse JSON from Gemini: %s", e)
-        return fallback
+    except (json.JSONDecodeError, ValueError):
+        try:
+            import re
+            fixed = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', cleaned)
+            return json.loads(fixed)
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.warning("Failed to parse JSON from Gemini: %s", e)
+            return fallback
 
 
 # ---------------------------------------------------------------------------

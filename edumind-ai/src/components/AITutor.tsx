@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore, ChatMessage } from '@/store/useStore';
-import { api, WS_BASE_URL } from '@/utils/api';
+import { api, getAuthToken, WS_BASE_URL } from '@/utils/api';
 import { Send, Mic, Image, Sparkles, Volume2, Network, BookOpen, Compass, Code, Terminal, Brain } from 'lucide-react';
 
 export default function AITutor() {
@@ -45,11 +45,12 @@ export default function AITutor() {
     }
   }, [lastAiMessage]);
 
-  // WebSocket support with fallback
+  // WebSocket support with JWT token
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const sId = studentId || 1;
-    const wsUrl = `${WS_BASE_URL}/${sId}`;
+    if (typeof window === 'undefined' || !studentId) return;
+    const token = getAuthToken();
+    if (!token) return;
+    const wsUrl = `${WS_BASE_URL}/${studentId}?token=${encodeURIComponent(token)}`;
 
     let ws: WebSocket | null = null;
     try {
@@ -153,8 +154,15 @@ export default function AITutor() {
         setIsTyping(false);
         addXp(10);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error in handleSend:', err);
+      addChatMessage({
+        sender: 'ai',
+        text: err?.message
+          ? `Unable to reach the AI Tutor backend (${err.message}). Please check your connection and try again.`
+          : 'Unable to reach the AI Tutor backend. Please try again.',
+        response_source: 'RULE_BASED',
+      });
       setIsTyping(false);
     }
   };

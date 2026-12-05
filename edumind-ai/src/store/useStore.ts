@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { api } from '@/utils/api';
+import { api, getAuthToken, setAuthToken } from '@/utils/api';
 import { cognitiveApi } from '@/utils/cognitiveApi';
 import type {
   CognitiveProfile,
@@ -27,25 +27,16 @@ export interface ChatMessage {
   steps?: string[];
   formulas?: string[];
   examples?: string[];
-}
-
-export interface QuizQuestion {
-  id: string;
-  question: string;
-  options: string[];
-  correctAnswer: number;
-  explanation: string;
-  subject: string;
-  chapter: string;
-  difficulty: 'easy' | 'medium' | 'hard';
+  verification_question?: string;
+  response_source?: string;
 }
 
 export interface SpacedRepetitionCard {
   id: string;
   concept: string;
   subject: string;
-  memoryStrength: number; // 0 - 100
-  nextReviewDue: string;  // e.g. "Now", "2 hours", "1 day"
+  memoryStrength: number;
+  nextReviewDue: string;
   lastReviewed?: string;
 }
 
@@ -72,34 +63,59 @@ export interface AccessibilitySettings {
   reducedMotion: boolean;
 }
 
+export interface StudentProfilePayload {
+  full_name: string;
+  profile_picture?: string | null;
+  age_range?: string | null;
+  education_level: string;
+  institution_name?: string | null;
+  class_level: string;
+  academic_year: string;
+  primary_subjects: string[];
+  learning_style: string;
+  preferred_language: string;
+  daily_study_availability: string;
+  session_duration: string;
+  learning_goals: string[];
+}
+
 interface AppState {
   // Authentication & Onboarding
   studentId: number | null;
   userRole: UserRole;
   isLoggedIn: boolean;
+  onboardingCompleted: boolean;
+  studentEmail: string;
   studentName: string;
   learningStyle: LearningStyle;
   learningGoal: LearningGoal;
   language: Language;
   selectedSubjects: string[];
-  
-  // Gamification & Progress
+  profilePicture: string | null;
+  ageRange: string | null;
+  educationLevel: string;
+  institutionName: string | null;
+  classLevel: string;
+  academicYear: string;
+  dailyStudyAvailability: string;
+  sessionDuration: string;
+  learningGoals: string[];
+
+  // Progress (sourced from backend)
   xp: number;
   streak: number;
   level: number;
   studyHours: number;
-  retentionScore: number; // 0-100
-  readinessScore: number; // 0-100
+  retentionScore: number;
+  readinessScore: number;
   offlineMode: boolean;
-  
+
   // Active Modules Data
   chatHistory: ChatMessage[];
-  quizScore: number;
-  currentQuizIndex: number;
   tasks: PlannerTask[];
   revisionQueue: SpacedRepetitionCard[];
   studyCircles: StudyCircle[];
-  
+
   // Accessibility
   accessibilitySettings: AccessibilitySettings;
 
@@ -121,17 +137,25 @@ interface AppState {
     goal: LearningGoal,
     lang: Language,
     style: LearningStyle,
-    subjects: string[]
+    subjects: string[],
+    email?: string,
+    password?: string
   ) => Promise<void>;
+  loginStudent: (identifier: string, password?: string) => Promise<boolean>;
+  signUpWithEmail: (name: string, email: string, password: string) => Promise<boolean>;
+  completeProfileSetup: (payload: StudentProfilePayload) => Promise<void>;
+  hydrateSession: () => Promise<{ authenticated: boolean; onboardingCompleted: boolean }>;
+  logout: () => void;
   addXp: (amount: number) => void;
   incrementStreak: () => void;
   toggleOfflineMode: () => void;
   addChatMessage: (msg: Omit<ChatMessage, 'id' | 'timestamp'>) => void;
   clearChat: () => void;
-  toggleTaskCompletion: (taskId: string) => void;
-  addTask: (title: string, subject: string, priority: 'high' | 'medium' | 'low') => void;
+  loadTasks: (targetStudentId?: number) => Promise<void>;
+  toggleTaskCompletion: (taskId: string) => Promise<void>;
+  addTask: (title: string, subject: string, priority: 'high' | 'medium' | 'low') => Promise<void>;
   toggleAccessibilitySetting: (key: keyof AccessibilitySettings) => void;
-  reviewSpacedCard: (id: string, knowIt: boolean) => void;
+  reviewSpacedCard: (id: string, knowIt: boolean) => Promise<void>;
   toggleStudyCircle: (id: string) => void;
   refreshCognitiveState: (targetStudentId?: number) => Promise<void>;
   setActiveTutorPrompt: (prompt: string | null) => void;
@@ -139,68 +163,60 @@ interface AppState {
 }
 
 export const welcomeMessages: Record<Language, string> = {
-  english: "Welcome to EduMind AI! I am your personal cognitive companion. What would you like to master today?",
-  hindi: "EduMind AI में आपका स्वागत है! मैं आपका व्यक्तिगत शिक्षण साथी हूँ। आज आप किस विषय में महारत हासिल करना चाहेंगे?",
-  spanish: "¡Bienvenido a EduMind AI! Soy tu compañero cognitivo personal. ¿Qué te gustaría dominar hoy?",
-  marathi: "EduMind AI मध्ये आपले स्वागत आहे! मी तुमचा वैयक्तिक शिक्षण सोबती आहे. आज तुम्हाला कोणत्या विषयात प्रभुत्व मिळवायचे आहे?",
-  bengali: "EduMind AI-তে আপনাকে স্বাগত! আমি আপনার ব্যক্তিগত শেখার সঙ্গী। আজ আপনি কোন বিষয়ে দক্ষতা অর্জন করতে চান?"
+  english: 'Welcome to EduMind AI! I am your personal cognitive companion. What would you like to master today?',
+  hindi: 'EduMind AI में आपका स्वागत है! मैं आपका व्यक्तिगत शिक्षण साथी हूँ। आज आप किस विषय में महारत हासिल करना चाहेंगे?',
+  spanish: '¡Bienvenido a EduMind AI! Soy tu compañero cognitivo personal. ¿Qué te gustaría dominar hoy?',
+  marathi: 'EduMind AI मध्ये आपले स्वागत आहे! मी तुमचा वैयक्तिक शिक्षण सोबती आहे. आज तुम्हाला कोणत्या विषयात प्रभुत्व मिळवायचे आहे?',
+  bengali: 'EduMind AI-তে আপনাকে স্বাগত! আমি আপনার ব্যক্তিগত শেখার সঙ্গী। আজ আপনি কোন বিষয়ে দক্ষতা অর্জন করতে চান?',
 };
 
 export const useStore = create<AppState>((set, get) => ({
   studentId: null,
-  userRole: 'guest',
+  userRole: 'student',
   isLoggedIn: false,
-  studentName: 'Aria Carter',
+  onboardingCompleted: false,
+  studentEmail: '',
+  studentName: '',
   learningStyle: 'visual',
   learningGoal: 'engineering',
   language: 'english',
-  selectedSubjects: ['Mathematics', 'Physics', 'Computer Science'],
-  xp: 450,
-  streak: 5,
-  level: 4,
-  studyHours: 18.2,
-  retentionScore: 84,
-  readinessScore: 78,
+  selectedSubjects: [],
+  profilePicture: null,
+  ageRange: null,
+  educationLevel: '',
+  institutionName: null,
+  classLevel: '',
+  academicYear: '',
+  dailyStudyAvailability: '',
+  sessionDuration: '',
+  learningGoals: [],
+
+  xp: 0,
+  streak: 0,
+  level: 1,
+  studyHours: 0,
+  retentionScore: 0,
+  readinessScore: 0,
   offlineMode: false,
-  
+
   chatHistory: [
     {
       id: 'welcome',
       sender: 'ai',
       text: welcomeMessages['english'],
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
+      timestamp: '',
+    },
   ],
-  
-  quizScore: 0,
-  currentQuizIndex: 0,
-  
-  tasks: [
-    { id: '1', title: 'Complete Calculus III Chain Rule Concept Check', subject: 'Mathematics', completed: false, priority: 'high' },
-    { id: '2', title: 'Solve Wave Optics diffraction pattern questions', subject: 'Physics', completed: true, priority: 'high' },
-    { id: '3', title: 'Code Binary Search Tree DFS traversal in JavaScript', subject: 'Computer Science', completed: false, priority: 'medium' },
-  ],
-  
-  revisionQueue: [
-    { id: 'rev-1', concept: 'Taylor Series Expansion', subject: 'Mathematics', memoryStrength: 42, nextReviewDue: 'Now' },
-    { id: 'rev-2', concept: 'Maxwell\'s Equations', subject: 'Physics', memoryStrength: 58, nextReviewDue: 'Now' },
-    { id: 'rev-3', concept: 'Pointer Arithmetic & Memory Leaks', subject: 'Computer Science', memoryStrength: 30, nextReviewDue: 'Now' },
-    { id: 'rev-4', concept: 'De Moivre\'s Theorem', subject: 'Mathematics', memoryStrength: 72, nextReviewDue: '4 hours' },
-    { id: 'rev-5', concept: 'Kinematics in 2D', subject: 'Physics', memoryStrength: 89, nextReviewDue: '2 days' }
-  ],
-  
-  studyCircles: [
-    { id: 'circle-1', name: 'STEM Pioneers', members: 142, activity: 'Calculus Quiz active', joined: true },
-    { id: 'circle-2', name: 'Elite Coders Club', members: 389, activity: 'React optimization challenge', joined: false },
-    { id: 'circle-3', name: 'AI & Neural Nets', members: 89, activity: 'Transformer networks discussion', joined: false },
-    { id: 'circle-4', name: 'Acoustics & Waves', members: 54, activity: 'Harmonics lab notes shared', joined: true }
-  ],
-  
+
+  tasks: [],
+  revisionQueue: [],
+  studyCircles: [],
+
   accessibilitySettings: {
     dyslexiaMode: false,
     highContrast: false,
     largeText: false,
-    reducedMotion: false
+    reducedMotion: false,
   },
 
   cognitiveProfile: null,
@@ -216,7 +232,8 @@ export const useStore = create<AppState>((set, get) => ({
   setActiveQuizConcept: (concept) => set({ activeQuizConcept: concept }),
 
   refreshCognitiveState: async (targetStudentId) => {
-    const sId = targetStudentId || get().studentId || 1;
+    const sId = targetStudentId || get().studentId;
+    if (!sId || !getAuthToken()) return;
     set({ cognitiveLoading: true, cognitiveError: null });
     try {
       const data = await cognitiveApi.fetchAllCognitiveData(sId);
@@ -239,28 +256,10 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   setLoggedIn: (loggedIn) => set({ isLoggedIn: loggedIn }),
-  
   setUserRole: (role) => set({ userRole: role }),
 
-  setOnboardingData: async (name, goal, lang, style, subjects) => {
-    let student;
-    try {
-      student = await api.registerStudent(name, goal, lang, style);
-    } catch (err) {
-      console.warn('Backend offline during onboarding, using local defaults:', err);
-      student = {
-        id: Math.floor(1000 + Math.random() * 9000),
-        name: name || 'Aria Carter',
-        learning_goal: goal,
-        preferred_language: lang,
-        learning_style: style,
-        xp: 450,
-        streak: 5,
-        level: 4,
-        study_hours: 18.2,
-      };
-    }
-    
+  setOnboardingData: async (name, goal, lang, style, subjects, email = '', password = '') => {
+    const student = await api.registerStudent(name, goal, lang, style, email, password);
     const welcomeGreeting = welcomeMessages[lang] || welcomeMessages['english'];
     set({
       studentId: student.id,
@@ -270,112 +269,340 @@ export const useStore = create<AppState>((set, get) => ({
       learningStyle: style,
       selectedSubjects: subjects,
       isLoggedIn: true,
-      xp: student.xp || 450,
-      streak: student.streak || 5,
-      level: student.level || 4,
-      studyHours: student.study_hours || 18.2,
+      xp: student.xp ?? 0,
+      streak: student.streak ?? 0,
+      level: student.level ?? 1,
+      studyHours: student.study_hours ?? 0,
+      retentionScore: student.retention_score ?? 0,
+      readinessScore: student.readiness_score ?? 0,
+      tasks: [],
+      revisionQueue: [],
       chatHistory: [
         {
           id: 'welcome-onboarding',
           sender: 'ai',
           text: welcomeGreeting,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
-      ]
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    });
+    await Promise.allSettled([get().refreshCognitiveState(student.id), get().loadTasks(student.id)]);
+  },
+
+  signUpWithEmail: async (name, email, password) => {
+    const student = await api.registerStudent(name, 'engineering', 'english', 'visual', email, password);
+    const lang = (student.preferred_language || 'english') as Language;
+    const welcomeGreeting = welcomeMessages[lang] || welcomeMessages['english'];
+    const completed = Boolean(student.onboarding_completed);
+    set({
+      studentId: student.id,
+      studentEmail: student.email || email,
+      studentName: student.name,
+      isLoggedIn: true,
+      onboardingCompleted: completed,
+      xp: student.xp ?? 0,
+      streak: student.streak ?? 0,
+      level: student.level ?? 1,
+      studyHours: student.study_hours ?? 0,
+      retentionScore: student.retention_score ?? 0,
+      readinessScore: student.readiness_score ?? 0,
+      chatHistory: [
+        {
+          id: 'welcome-signup',
+          sender: 'ai',
+          text: welcomeGreeting,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    });
+    return completed;
+  },
+
+  completeProfileSetup: async (payload) => {
+    const updated = await api.completeOnboarding(payload);
+    const lang = (updated.preferred_language || 'english') as Language;
+    const welcomeGreeting = welcomeMessages[lang] || welcomeMessages['english'];
+    set({
+      studentId: updated.id,
+      studentEmail: updated.email || get().studentEmail,
+      studentName: updated.name,
+      learningGoal: (updated.learning_goal || 'engineering') as LearningGoal,
+      language: lang,
+      learningStyle: (updated.learning_style || 'visual') as LearningStyle,
+      selectedSubjects: updated.primary_subjects || payload.primary_subjects,
+      profilePicture: updated.profile_picture ?? null,
+      ageRange: updated.age_range ?? null,
+      educationLevel: updated.education_level || payload.education_level,
+      institutionName: updated.institution_name ?? null,
+      classLevel: updated.class_level || payload.class_level,
+      academicYear: updated.academic_year || payload.academic_year,
+      dailyStudyAvailability: updated.daily_study_availability || payload.daily_study_availability,
+      sessionDuration: updated.session_duration || payload.session_duration,
+      learningGoals: updated.learning_goals || payload.learning_goals,
+      onboardingCompleted: Boolean(updated.onboarding_completed),
+      isLoggedIn: true,
+      chatHistory: [
+        {
+          id: 'welcome-onboarding',
+          sender: 'ai',
+          text: welcomeGreeting,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    });
+    await Promise.allSettled([get().refreshCognitiveState(updated.id), get().loadTasks(updated.id)]);
+  },
+
+  loginStudent: async (identifier, password = '') => {
+    const student = await api.loginStudent(identifier, password);
+    const lang = (student.preferred_language || 'english') as Language;
+    const welcomeGreeting = welcomeMessages[lang] || welcomeMessages['english'];
+    const completed = Boolean(student.onboarding_completed);
+    set({
+      studentId: student.id,
+      studentEmail: student.email || '',
+      studentName: student.name,
+      learningGoal: (student.learning_goal || 'engineering') as LearningGoal,
+      language: lang,
+      learningStyle: (student.learning_style || 'visual') as LearningStyle,
+      selectedSubjects: student.primary_subjects || [],
+      profilePicture: student.profile_picture ?? null,
+      ageRange: student.age_range ?? null,
+      educationLevel: student.education_level || '',
+      institutionName: student.institution_name ?? null,
+      classLevel: student.class_level || '',
+      academicYear: student.academic_year || '',
+      dailyStudyAvailability: student.daily_study_availability || '',
+      sessionDuration: student.session_duration || '',
+      learningGoals: student.learning_goals || [],
+      onboardingCompleted: completed,
+      isLoggedIn: true,
+      xp: student.xp ?? 0,
+      streak: student.streak ?? 0,
+      level: student.level ?? 1,
+      studyHours: student.study_hours ?? 0,
+      retentionScore: student.retention_score ?? 0,
+      readinessScore: student.readiness_score ?? 0,
+      chatHistory: [
+        {
+          id: 'welcome-login',
+          sender: 'ai',
+          text: welcomeGreeting,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    });
+    if (completed) {
+      await Promise.allSettled([get().refreshCognitiveState(student.id), get().loadTasks(student.id)]);
+    }
+    return completed;
+  },
+
+  hydrateSession: async () => {
+    const token = getAuthToken();
+    if (!token) return { authenticated: false, onboardingCompleted: false };
+    try {
+      const student = await api.getMe();
+      const lang = (student.preferred_language || 'english') as Language;
+      const completed = Boolean(student.onboarding_completed);
+      set({
+        studentId: student.id,
+        studentEmail: student.email || '',
+        studentName: student.name,
+        learningGoal: (student.learning_goal || 'engineering') as LearningGoal,
+        language: lang,
+        learningStyle: (student.learning_style || 'visual') as LearningStyle,
+        selectedSubjects: student.primary_subjects || [],
+        profilePicture: student.profile_picture ?? null,
+        ageRange: student.age_range ?? null,
+        educationLevel: student.education_level || '',
+        institutionName: student.institution_name ?? null,
+        classLevel: student.class_level || '',
+        academicYear: student.academic_year || '',
+        dailyStudyAvailability: student.daily_study_availability || '',
+        sessionDuration: student.session_duration || '',
+        learningGoals: student.learning_goals || [],
+        onboardingCompleted: completed,
+        isLoggedIn: true,
+        xp: student.xp ?? 0,
+        streak: student.streak ?? 0,
+        level: student.level ?? 1,
+        studyHours: student.study_hours ?? 0,
+        retentionScore: student.retention_score ?? 0,
+        readinessScore: student.readiness_score ?? 0,
+      });
+      if (completed) {
+        await Promise.allSettled([get().refreshCognitiveState(student.id), get().loadTasks(student.id)]);
+      }
+      return { authenticated: true, onboardingCompleted: completed };
+    } catch {
+      setAuthToken(null);
+      return { authenticated: false, onboardingCompleted: false };
+    }
+  },
+
+  logout: () => {
+    setAuthToken(null);
+    set({
+      studentId: null,
+      isLoggedIn: false,
+      onboardingCompleted: false,
+      studentEmail: '',
+      studentName: '',
+      selectedSubjects: [],
+      profilePicture: null,
+      ageRange: null,
+      educationLevel: '',
+      institutionName: null,
+      classLevel: '',
+      academicYear: '',
+      dailyStudyAvailability: '',
+      sessionDuration: '',
+      learningGoals: [],
+      xp: 0,
+      streak: 0,
+      level: 1,
+      studyHours: 0,
+      retentionScore: 0,
+      readinessScore: 0,
+      tasks: [],
+      revisionQueue: [],
+      studyCircles: [],
+      cognitiveProfile: null,
+      misconceptionReport: null,
+      retentionReport: null,
+      nextBestAction: null,
+      cognitiveError: null,
+      activeTutorPrompt: null,
+      activeQuizConcept: null,
+      chatHistory: [
+        {
+          id: 'welcome',
+          sender: 'ai',
+          text: welcomeMessages['english'],
+          timestamp: '',
+        },
+      ],
     });
   },
 
-  addXp: (amount) => set((state) => {
-    const newXp = state.xp + amount;
-    const nextLevelThreshold = state.level * 250;
-    if (newXp >= nextLevelThreshold) {
-      return { xp: newXp - nextLevelThreshold, level: state.level + 1 };
-    }
-    return { xp: newXp };
-  }),
+  addXp: (amount) =>
+    set((state) => {
+      const newXp = state.xp + amount;
+      const nextLevelThreshold = state.level * 250;
+      if (newXp >= nextLevelThreshold) {
+        return { xp: newXp - nextLevelThreshold, level: state.level + 1 };
+      }
+      return { xp: newXp };
+    }),
 
   incrementStreak: () => set((state) => ({ streak: state.streak + 1 })),
-
   toggleOfflineMode: () => set((state) => ({ offlineMode: !state.offlineMode })),
 
-  addChatMessage: (msg) => set((state) => ({
-    chatHistory: [
-      ...state.chatHistory,
-      {
-        ...msg,
-        id: Math.random().toString(36).substring(7),
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }
-    ]
-  })),
+  addChatMessage: (msg) =>
+    set((state) => ({
+      chatHistory: [
+        ...state.chatHistory,
+        {
+          ...msg,
+          id: Math.random().toString(36).substring(7),
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    })),
 
-  clearChat: () => set((state) => ({
-    chatHistory: [
-      {
-        id: 'welcome-reset',
-        sender: 'ai',
-        text: welcomeMessages[state.language] || welcomeMessages['english'],
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }
-    ]
-  })),
+  clearChat: () =>
+    set((state) => ({
+      chatHistory: [
+        {
+          id: 'welcome-reset',
+          sender: 'ai',
+          text: welcomeMessages[state.language] || welcomeMessages['english'],
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    })),
 
-  toggleTaskCompletion: (taskId) => set((state) => ({
-    tasks: state.tasks.map((t) => t.id === taskId ? { ...t, completed: !t.completed } : t)
-  })),
-
-  addTask: (title, subject, priority) => set((state) => ({
-    tasks: [
-      ...state.tasks,
-      {
-        id: Math.random().toString(36).substring(7),
-        title,
-        subject,
-        completed: false,
-        priority
-      }
-    ]
-  })),
-
-  toggleAccessibilitySetting: (key) => set((state) => ({
-    accessibilitySettings: {
-      ...state.accessibilitySettings,
-      [key]: !state.accessibilitySettings[key]
+  loadTasks: async (targetStudentId) => {
+    const sId = targetStudentId || get().studentId;
+    if (!sId || !getAuthToken()) return;
+    try {
+      const rows = await api.getStudyTasks(sId);
+      set({
+        tasks: rows.map((r: any) => ({
+          id: String(r.id),
+          title: r.title,
+          subject: r.subject,
+          completed: Boolean(r.completed),
+          priority: (r.priority || 'medium') as 'high' | 'medium' | 'low',
+        })),
+      });
+    } catch {
+      // leave tasks as-is on transient error
     }
-  })),
+  },
 
-  reviewSpacedCard: (id, knowIt) => set((state) => {
-    const updatedQueue = state.revisionQueue.map((card) => {
-      if (card.id === id) {
-        const currentStrength = card.memoryStrength;
-        const newStrength = knowIt 
-          ? Math.min(100, currentStrength + 25) 
-          : Math.max(10, currentStrength - 15);
-        return {
-          ...card,
-          memoryStrength: newStrength,
-          nextReviewDue: knowIt ? '1 day' : 'Now',
-          lastReviewed: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-      }
-      return card;
-    });
+  toggleTaskCompletion: async (taskId) => {
+    const numericId = Number(taskId);
+    if (!Number.isNaN(numericId) && getAuthToken()) {
+      const updated = await api.toggleStudyTask(numericId);
+      set((state) => ({
+        tasks: state.tasks.map((t) =>
+          t.id === taskId ? { ...t, completed: Boolean(updated.completed) } : t
+        ),
+      }));
+    } else {
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)),
+      }));
+    }
+  },
 
-    // Calculate new average retention score based on queue
-    const activeStrengths = updatedQueue.map(c => c.memoryStrength);
-    const avgRetention = activeStrengths.length > 0 
-      ? Math.round(activeStrengths.reduce((a, b) => a + b, 0) / activeStrengths.length) 
-      : state.retentionScore;
+  addTask: async (title, subject, priority) => {
+    const sId = get().studentId;
+    if (sId && getAuthToken()) {
+      const created = await api.createStudyTask(sId, title, subject, priority);
+      set((state) => ({
+        tasks: [
+          ...state.tasks,
+          {
+            id: String(created.id),
+            title: created.title,
+            subject: created.subject,
+            completed: Boolean(created.completed),
+            priority: (created.priority || priority) as 'high' | 'medium' | 'low',
+          },
+        ],
+      }));
+    }
+  },
 
-    return {
-      revisionQueue: updatedQueue,
-      retentionScore: avgRetention
-    };
-  }),
+  toggleAccessibilitySetting: (key) =>
+    set((state) => ({
+      accessibilitySettings: {
+        ...state.accessibilitySettings,
+        [key]: !state.accessibilitySettings[key],
+      },
+    })),
 
-  toggleStudyCircle: (id) => set((state) => ({
-    studyCircles: state.studyCircles.map((c) => 
-      c.id === id ? { ...c, joined: !c.joined, members: c.joined ? c.members - 1 : c.members + 1 } : c
-    )
-  }))
+  reviewSpacedCard: async (id, knowIt) => {
+    const numericId = Number(id);
+    if (!Number.isNaN(numericId) && getAuthToken()) {
+      await api.reviewSpacedCard(numericId, knowIt);
+      await get().refreshCognitiveState();
+    }
+  },
+
+  toggleStudyCircle: (id) =>
+    set((state) => ({
+      studyCircles: state.studyCircles.map((circle) =>
+        circle.id === id
+          ? {
+              ...circle,
+              joined: !circle.joined,
+              members: circle.joined ? circle.members - 1 : circle.members + 1,
+            }
+          : circle
+      ),
+    })),
 }));

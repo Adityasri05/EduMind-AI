@@ -4,6 +4,7 @@ from app.database import get_db
 from app.models.schemas_db import Student, AIConversation
 from app.schemas.validation import ChatMessageResponse
 from app.services.agents import TutorAgent
+from app.services.auth_utils import get_current_student, verify_student_ownership
 from app.services.intervention_engine import InterventionEngine
 import datetime
 
@@ -13,8 +14,10 @@ router = APIRouter(prefix="/tutor", tags=["AI Tutor Chat"])
 async def ask_tutor(
     student_id: int = Form(...),
     message_text: str = Form(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
 ):
+    verify_student_ownership(current_student, student_id)
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
@@ -78,8 +81,10 @@ async def ask_tutor(
 async def upload_notebook(
     student_id: int = Form(...),
     notebook_photo: UploadFile = File(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
 ):
+    verify_student_ownership(current_student, student_id)
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")

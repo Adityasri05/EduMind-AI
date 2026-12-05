@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     # Vector Database Configuration
     CHROMA_DB_PATH: str = os.getenv("CHROMA_DB_PATH", "./chroma_data")
 
+    # CORS Origins (comma-separated)
+    ALLOWED_ORIGINS: str = os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001,https://edumind-ai-26.web.app,https://edumind-ai-26.firebaseapp.com",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,

@@ -10,6 +10,7 @@ class Student(Base):
     name = Column(String, index=True)
     phone_number = Column(String, unique=True, index=True, nullable=True)
     email = Column(String, unique=True, index=True, nullable=True)
+    password_hash = Column(String, nullable=True)
     
     # Backwards compatibility vernacular properties
     class_level = Column(String, default="10th")
@@ -20,13 +21,23 @@ class Student(Base):
     learning_goal = Column(String, default="engineering") # engineering, coding, medical, high_school, languages
     preferred_language = Column(String, default="english") # english, hindi, spanish, marathi, bengali
     learning_style = Column(String, default="visual") # visual, auditory, reading_writing, kinesthetic
-    retention_score = Column(Float, default=84.0)
-    readiness_score = Column(Float, default=78.0)
+    onboarding_completed = Column(Boolean, default=False, nullable=False)
+    profile_picture = Column(String, nullable=True)
+    age_range = Column(String, nullable=True)
+    education_level = Column(String, nullable=True)
+    institution_name = Column(String, nullable=True)
+    academic_year = Column(String, nullable=True)
+    primary_subjects = Column(Text, nullable=True)  # JSON array
+    daily_study_availability = Column(String, nullable=True)
+    session_duration = Column(String, nullable=True)
+    learning_goals = Column(Text, nullable=True)  # JSON array
+    retention_score = Column(Float, default=0.0)
+    readiness_score = Column(Float, default=0.0)
     
-    xp = Column(Integer, default=450)
-    streak = Column(Integer, default=5)
-    level = Column(Integer, default=4)
-    study_hours = Column(Float, default=18.2)
+    xp = Column(Integer, default=0)
+    streak = Column(Integer, default=0)
+    level = Column(Integer, default=1)
+    study_hours = Column(Float, default=0.0)
     offline_mode = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 

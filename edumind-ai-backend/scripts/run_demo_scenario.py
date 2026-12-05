@@ -35,6 +35,8 @@ def main() -> int:
         reg.raise_for_status()
         student = reg.json()
         sid = student["id"]
+        token = student["access_token"]
+        client.headers.update({"Authorization": f"Bearer {token}"})
         print(f"[1] Onboarded student id={sid}, name={student['name']}")
 
         # 2. Diagnostic quiz question

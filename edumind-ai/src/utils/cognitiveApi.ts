@@ -1,3 +1,4 @@
+import { getAuthToken } from '@/utils/api';
 import type {
   CognitiveProfile,
   ConceptMasteryItem,
@@ -10,7 +11,9 @@ import type {
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api/v1';
 
 async function fetchCognitiveJson<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`);
+  const token = getAuthToken();
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, { headers });
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {

@@ -6,10 +6,11 @@ import { Sparkles, Brain, ArrowRight, Zap, Target, BookOpen, Compass, RefreshCw,
 
 interface LandingPageProps {
   onStartLearning: () => void;
+  onSignIn?: () => void;
   onTryVoiceTutor: () => void;
 }
 
-export default function LandingPage({ onStartLearning, onTryVoiceTutor }: LandingPageProps) {
+export default function LandingPage({ onStartLearning, onSignIn, onTryVoiceTutor }: LandingPageProps) {
   return (
     <div className="min-h-screen bg-[#030712] text-[#f8fafc] font-sans overflow-x-hidden selection:bg-[#8b5cf6] selection:text-white relative">
       {/* Background radial glowing gradients */}
@@ -48,7 +49,7 @@ export default function LandingPage({ onStartLearning, onTryVoiceTutor }: Landin
 
           <div className="flex items-center gap-4">
             <button
-              onClick={onStartLearning}
+              onClick={onSignIn || onStartLearning}
               className="py-2 px-4 rounded-xl border border-gray-800 hover:border-gray-700 bg-gray-900/50 text-sm font-semibold transition-all hover:scale-105"
             >
               Sign In

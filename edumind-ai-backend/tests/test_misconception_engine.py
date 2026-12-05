@@ -16,6 +16,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.models.schemas_db import Student
 from app.services import agents as agent_service
+from app.services.auth_utils import create_access_token
 
 
 @pytest.fixture()
@@ -49,17 +50,19 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
-def _create_student(db_session, name: str = "Test Student") -> Student:
+def _create_student(db_session, name: str = "Test Student", client=None) -> Student:
     student = Student(name=name)
     db_session.add(student)
     db_session.commit()
     db_session.refresh(student)
+    if client is not None:
+        client.headers.update({"Authorization": f"Bearer {create_access_token(student.id)}"})
     return student
 
 
 def test_repeated_errors_and_high_confidence_pattern(client, db_session, monkeypatch):
     monkeypatch.setattr(agent_service, "client", None)
-    student = _create_student(db_session, "RepeatedErrorStudent")
+    student = _create_student(db_session, "RepeatedErrorStudent", client=client)
 
     for idx, ans in enumerate(["d*lambda/D", "d/(D*lambda)"]):
         resp = client.post(
@@ -108,7 +111,7 @@ def test_repeated_errors_and_high_confidence_pattern(client, db_session, monkeyp
 
 def test_different_concepts_and_low_confidence_correct(client, db_session, monkeypatch):
     monkeypatch.setattr(agent_service, "client", None)
-    student = _create_student(db_session, "MultiConceptStudent")
+    student = _create_student(db_session, "MultiConceptStudent", client=client)
 
     # Concept 1: Wave Optics (3 incorrect -> high severity)
     for _ in range(3):
@@ -163,7 +166,7 @@ def test_different_concepts_and_low_confidence_correct(client, db_session, monke
 
 def test_insufficient_evidence_for_single_error(client, db_session, monkeypatch):
     monkeypatch.setattr(agent_service, "client", None)
-    student = _create_student(db_session, "SingleErrorStudent")
+    student = _create_student(db_session, "SingleErrorStudent", client=client)
 
     client.post(
         "/api/v1/cognitive/attempt",
@@ -188,7 +191,7 @@ def test_insufficient_evidence_for_single_error(client, db_session, monkeypatch)
 
 
 def test_gemini_unavailable_falls_back_to_rule_based(client, db_session, monkeypatch):
-    student = _create_student(db_session, "OfflineAIStudent")
+    student = _create_student(db_session, "OfflineAIStudent", client=client)
 
     for _ in range(2):
         client.post(
@@ -218,7 +221,7 @@ def test_gemini_unavailable_falls_back_to_rule_based(client, db_session, monkeyp
 
 
 def test_invalid_ai_responses_rejected_and_valid_ai_accepted(client, db_session, monkeypatch):
-    student = _create_student(db_session, "AIValidationStudent")
+    student = _create_student(db_session, "AIValidationStudent", client=client)
 
     for _ in range(2):
         client.post(
@@ -281,5 +284,5 @@ def test_invalid_ai_responses_rejected_and_valid_ai_accepted(client, db_session,
     assert "x^3/3 + C" in captured_prompts[0]
     assert "2x" in captured_prompts[0]
 
-    # Unknown student returns 404
-    assert client.get("/api/v1/cognitive/misconceptions/99999").status_code == 404
+    # Cross-student access returns 403
+    assert client.get("/api/v1/cognitive/misconceptions/99999").status_code == 403

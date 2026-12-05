@@ -258,6 +258,7 @@ export default function AdaptiveQuiz() {
       const attemptRes = await api.recordCognitiveAttempt({
         student_id: activeStudentId,
         question_id: currentQuestion.id,
+        selected_option: selectedOption,
         subject: currentQuestion.subject,
         concept: currentQuestion.chapter,
         is_correct: isCorrect,

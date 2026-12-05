@@ -12,6 +12,7 @@ from app.models.schemas_db import (
 )
 from app.schemas.validation import QuizQuestionResponse, SpacedRepetitionCardResponse, StudyCircleResponse
 from app.services.agents import QuizGeneratorAgent, DiagnosticAgent
+from app.services.auth_utils import get_current_student, verify_student_ownership
 from app.services.misconception_engine import PREREQUISITE_MAP
 from typing import List, Optional
 import datetime
@@ -169,8 +170,10 @@ def submit_quiz_score(
     subject: str,
     chapter: str,
     score: int, # 0 to 100
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
 ):
+    verify_student_ownership(current_student, student_id)
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
@@ -233,17 +236,28 @@ def submit_quiz_score(
 # --- SPACED REPETITION CARD API ENDPOINTS ---
 
 @router.get("/spaced-cards/{student_id}", response_model=List[SpacedRepetitionCardResponse])
-def get_spaced_cards(student_id: int, db: Session = Depends(get_db)):
+def get_spaced_cards(
+    student_id: int,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
     """Fetch student's spaced repetition cards queue."""
+    verify_student_ownership(current_student, student_id)
     cards = db.query(SpacedRepetitionCard).filter(SpacedRepetitionCard.student_id == student_id).all()
     return cards
 
 @router.post("/spaced-cards/review")
-def review_spaced_card(card_id: int, know_it: bool, db: Session = Depends(get_db)):
+def review_spaced_card(
+    card_id: int,
+    know_it: bool,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
     """Update spaced repetition card memory strength on active recall reviews."""
     card = db.query(SpacedRepetitionCard).filter(SpacedRepetitionCard.id == card_id).first()
     if not card:
         raise HTTPException(status_code=404, detail="Spaced repetition card not found")
+    verify_student_ownership(current_student, card.student_id)
 
     student = db.query(Student).filter(Student.id == card.student_id).first()
 
